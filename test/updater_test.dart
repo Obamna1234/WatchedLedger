@@ -79,7 +79,7 @@ void main() {
     });
 
     test('reads the checksum list the release workflow writes', () {
-      const sums = '${'a' * 64}  WatchedLedger-1.4.0.apk\n'
+      final sums = '${'a' * 64}  WatchedLedger-1.4.0.apk\n'
           '${'b' * 64}  WatchedLedger-1.4.0.ipa\n';
       expect(AppUpdater.expectedSha256(sums, 'WatchedLedger-1.4.0.apk'),
           'a' * 64);
