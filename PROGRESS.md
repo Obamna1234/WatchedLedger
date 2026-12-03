@@ -132,7 +132,7 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
 - Ideas for later, only if you want them: QR pairing for sync, iPhone widget and share sheet (needs a paid Apple account to be practical), more lookup sources.
 
 ## Waiting on me (owner)
-- [ ] **Move the signing secrets into a protected `release` environment** (security fix, 2026-12-03). Do these in order, after Claude says the workflow change is merged. Each step is in Claude's message and in README → Android signing key.
+- [x] **Move the signing secrets into a protected `release` environment** (security fix, 2026-12-03). Do these in order, after Claude says the workflow change is merged. Each step is in Claude's message and in README → Android signing key.
   1. Create the `release` environment (main + `v*` tags only) and add the 4 secrets there.
   2. Delete the 4 repository secrets.
   3. Tell Claude, who runs a test build of main and checks it was signed from the environment.
