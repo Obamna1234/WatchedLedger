@@ -160,7 +160,9 @@ jobs:
 
   android-signed:
     # The only job that gets the signing key: protected "release" environment
-    # (deployment branches: main and v* tags only).
+    # (deployment branches: main and v* tags only). Note: anyone who can push
+    # to the repo could push a v* tag on an unreviewed commit; today that is
+    # only the owner (README → Android signing key).
     name: Signed Android APK
     if: inputs.signed || inputs.release
     needs: [meta, android]

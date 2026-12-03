@@ -104,7 +104,8 @@ class _MatchPageState extends State<MatchPage> {
               LookupService.confidentMatch(query, result.candidates);
           if (pick != null) {
             final detailed = await scope.lookup.details(pick);
-            if (await _apply(item.id, detailed)) {
+            if (await _apply(item.id, detailed,
+                unchangedSince: item.updatedAt)) {
               _filed++;
               result = null;
             }
@@ -134,11 +135,17 @@ class _MatchPageState extends State<MatchPage> {
   final Set<int> _filedIds = {};
   bool _filedId(int id) => _filedIds.contains(id);
 
-  /// Saves [c] onto the item, unless it was changed or matched meanwhile.
-  Future<bool> _apply(int id, LookupCandidate c) async {
+  /// Saves [c] onto the item. Automatic matches ([unchangedSince] given)
+  /// are skipped if the item was edited meanwhile, so nothing you typed in
+  /// while this ran is overwritten.
+  Future<bool> _apply(int id, LookupCandidate c,
+      {DateTime? unchangedSince}) async {
     final db = AppScope.of(context).db;
     final fresh = await db.itemById(id);
     if (fresh == null) return false;
+    if (unchangedSince != null && fresh.updatedAt != unchangedSince) {
+      return false;
+    }
     final updated = applyCandidate(fresh, c, DateTime.now())
         .copyWith(typedTitle: Value(fresh.typedTitle ?? fresh.title));
     await db.updateItem(updated);

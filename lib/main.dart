@@ -102,6 +102,7 @@ class _BootAppState extends State<BootApp> {
         settings: settings,
         downloadsDir: getTemporaryDirectory,
       );
+      unawaited(updater.cleanUp());
       network.addListener(() => unawaited(updater.check()));
       unawaited(Future<void>.delayed(const Duration(seconds: 8), updater.check));
       services = AppServices(

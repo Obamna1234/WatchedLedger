@@ -24,10 +24,7 @@ class UpdatePage extends StatelessWidget {
               listenable: Listenable.merge([updater, settings]),
               builder: (context, _) {
                 final release = updater.available;
-                final busy = updater.step == UpdateStep.checking ||
-                    updater.step == UpdateStep.downloading ||
-                    updater.step == UpdateStep.checkingFile ||
-                    updater.step == UpdateStep.installing;
+                final busy = updater.busy;
                 return ListView(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   children: [
@@ -69,7 +66,8 @@ class UpdatePage extends StatelessWidget {
                       secondary: const Icon(Icons.update),
                       title: const Text('Check for updates automatically'),
                       subtitle: const Text(
-                          'About once a day, on Wi-Fi, never in Offline mode.'),
+                          'About once a day, on Wi-Fi (or mobile data if you let '
+                          'everything use it), never in Offline mode.'),
                       value: settings.updateChecks,
                       onChanged: settings.setUpdateChecks,
                     ),

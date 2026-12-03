@@ -140,7 +140,7 @@ The version name comes from `pubspec.yaml` (or the tag). The build number comes 
 
 2. **Back it up.** Store the `.jks` file and its password in your password manager *and* one offline place. If you lose it, you can't update the installed app: you'd have to uninstall, which wipes its data, and reinstall.
 
-3. **Create the protected `release` environment and put four secrets in it** (not repository secrets). Only builds of `main` and `v*` release tags can use it, so no other branch or pull request can reach the key.
+3. **Create the protected `release` environment and put four secrets in it** (not repository secrets). Only builds of `main` and `v*` release tags can use it, so no other branch or pull request can reach the key. Anyone with push access could still create a `v*` tag on an unreviewed commit and get a signed build. Today only you have push access, so this is fine; if you ever add a collaborator, ask Claude to set up a tag rule first.
    1. **Settings → Environments → New environment**, name it `release`. If it already exists, click it.
    2. Under **Deployment branches and tags**, choose **Selected branches and tags**, then **Add deployment branch or tag rule**: type **Branch**, `main`. Add a second rule: type **Tag**, `v*`.
    3. Under **Environment secrets**, **Add environment secret** four times:

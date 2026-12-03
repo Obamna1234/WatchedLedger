@@ -54,6 +54,9 @@ String tidyTitleCase(String raw) {
   if (!(lower || upper) || !(_hasLower.hasMatch(s) || _hasUpper.hasMatch(s))) {
     return s;
   }
+  // Lowercasing must keep every position in place (it does for almost
+  // all text); if it wouldn't, leave the title as it is.
+  if (s.toLowerCase().length != s.length) return s;
   final words = _letterRun.allMatches(s).toList();
   var i = 0;
   return s.toLowerCase().replaceAllMapped(_letterRun, (m) {
