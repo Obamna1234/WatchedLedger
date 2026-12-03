@@ -19,7 +19,7 @@ void main() {
     ..sort((a, b) => a.path.compareTo(b.path));
 
   test('there are past-release databases to check', () {
-    expect(fixtures.length, greaterThanOrEqualTo(6));
+    expect(fixtures.length, greaterThanOrEqualTo(7));
   });
 
   for (final fixture in fixtures) {
