@@ -71,6 +71,11 @@ jobs:
       release: true
       signed: true
       version: ${{ needs.check.outputs.version }}
+    # Needed for build.yml to read the "release" environment's secrets (GitHub
+    # only gives a reusable workflow environment secrets when its caller passes
+    # them on). There are no repository secrets, and the environment only lets
+    # main and v* tags in, so this gives nothing to any other branch.
+    secrets: inherit
     # Signing happens in the protected "release" environment (main and v*
     # tags only), see build.yml.
 
