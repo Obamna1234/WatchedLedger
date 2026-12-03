@@ -6,6 +6,7 @@ import 'models.dart';
 
 const int kMaxTagLength = 40;
 const int kMaxTagsPerItem = 20;
+const int kMaxGenreLength = 40;
 
 /// A tag as the user will see it: cleaned, no commas or semicolons
 /// (those separate tags in CSV exports).
@@ -48,7 +49,9 @@ List<String> itemTags(MediaItem i) => decodeTags(i.tags);
 String? encodeGenres(List<String> genres) {
   final clean = [
     for (final g in genres)
-      if (g.trim().isNotEmpty && g != kUncategorised) g.trim(),
+      if (cleanText(g, maxLength: kMaxGenreLength).isNotEmpty &&
+          g.trim() != kUncategorised)
+        cleanText(g, maxLength: kMaxGenreLength),
   ];
   return clean.isEmpty ? null : jsonEncode(clean.take(6).toList());
 }
@@ -58,7 +61,19 @@ List<String> decodeGenres(String? raw) {
   try {
     final v = jsonDecode(raw);
     if (v is! List) return const [];
-    return [for (final g in v) if (g is String && g.isNotEmpty) g];
+    // Also read from backups and the other phone when syncing: cleaned,
+    // short, and at most 6.
+    final out = <String>[];
+    for (final g in v) {
+      if (g is! String) continue;
+      final clean = cleanText(g, maxLength: kMaxGenreLength);
+      if (clean.isEmpty || clean == kUncategorised || out.contains(clean)) {
+        continue;
+      }
+      out.add(clean);
+      if (out.length == 6) break;
+    }
+    return out;
   } catch (_) {
     return const [];
   }

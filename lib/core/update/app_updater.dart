@@ -146,9 +146,18 @@ class AppUpdater extends ChangeNotifier {
       !uri.hasPort &&
       uri.path == '/$repo/releases/download/$tag/$name';
 
+  /// True while checking, downloading, checking the file or handing it to
+  /// the installer. Nothing else starts meanwhile, so the checked file is
+  /// the one installed.
+  bool get busy =>
+      _step == UpdateStep.checking ||
+      _step == UpdateStep.downloading ||
+      _step == UpdateStep.checkingFile ||
+      _step == UpdateStep.installing;
+
   /// Asks GitHub for the newest release. Without [force], only if update
-  /// checks are on, at most about once a day, and only when the connection
-  /// setting allows lookups (Wi-Fi by default).
+  /// checks are on, at most about once a day, and only on Wi-Fi (or on
+  /// mobile data when everything may use it).
   Future<ReleaseInfo?> check({bool force = false, DateTime? now}) async {
     final at = now ?? DateTime.now();
     if (settings.offlineMode) {
@@ -159,17 +168,16 @@ class AppUpdater extends ChangeNotifier {
       final last = settings.lastUpdateCheck;
       if (!settings.updateChecks ||
           (last != null && at.difference(last) < checkEvery) ||
-          !net.mayUse(NetPurpose.lookup)) {
+          !net.mayUse(NetPurpose.update)) {
         return _available;
       }
     }
-    if (_step == UpdateStep.checking || _step == UpdateStep.downloading) {
-      return _available;
-    }
+    if (busy) return _available;
     _set(UpdateStep.checking);
     try {
       final json = await net.getJson(
-          Uri.https('api.github.com', '/repos/$repo/releases/latest'));
+          Uri.https('api.github.com', '/repos/$repo/releases/latest'),
+          purpose: NetPurpose.update);
       await settings.setLastUpdateCheck(at);
       final release = parseRelease(json);
       _available =
@@ -189,14 +197,26 @@ class AppUpdater extends ChangeNotifier {
 
   void cancel() => _cancel = true;
 
+  /// Removes a downloaded update left over from an earlier run (after it
+  /// was installed, or abandoned). Called once when the app starts.
+  Future<void> cleanUp() async {
+    final dirFn = _downloadsDir;
+    if (dirFn == null || busy) return;
+    try {
+      final dir = Directory('${(await dirFn()).path}/updates');
+      if (busy) return; // an update started meanwhile
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    } catch (_) {
+      // Only a leftover file in the app's own cache; harmless.
+    }
+  }
+
   /// Downloads, checks and installs [available]. Android only.
   Future<void> downloadAndInstall() async {
     final release = _available;
     final dirFn = _downloadsDir;
     if (release == null || !_isAndroid || dirFn == null) return;
-    if (_step == UpdateStep.downloading || _step == UpdateStep.checkingFile) {
-      return;
-    }
+    if (busy) return;
     _cancel = false;
     _set(UpdateStep.downloading, progress: 0);
     final dir = Directory('${(await dirFn()).path}/updates');
@@ -220,7 +240,8 @@ class AppUpdater extends ChangeNotifier {
       await net.download(
         release.apkUrl,
         apk,
-        cancelled: () => _cancel,
+        // Stops if Offline mode is switched on part way through.
+        cancelled: () => _cancel || settings.offlineMode,
         onProgress: (got, total) {
           if (total != null && total > 0) {
             _progress = got / total;

@@ -136,6 +136,12 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
   - **Selecting several:** the Add button hides so it can't cover the bar; less-used actions moved to a ⋮ menu.
   - **Every phone:** sheets and bottom buttons stay above the phone's navigation bar (buttons or gestures); tests draw the screens on four phone sizes with large text.
   - **In-app updates (Android):** about once a day on Wi-Fi the app asks GitHub for the newest version and shows "WatchedLedger X is ready". **Update** downloads it, checks the checksum and that it's signed with your key, and Android asks you to install it. More → App updates has Check now and an off switch. On iPhone it shows the release for AltStore/SideStore.
+- **Security and privacy review for 1.4.0** (`docs/reviews/v1.4.0.md`, by a separate reviewer): nothing medium or worse. Small findings fixed anyway:
+  - GitHub can only be contacted for updates, never for covers or lookups;
+  - the daily update check follows the mobile data setting like downloads do, and the privacy page says so exactly;
+  - genres from backups or the other phone are cleaned;
+  - "Match uncategorised titles" leaves titles you filled in yourself alone;
+  - an update can't be started twice, and turning Offline mode on stops a download.
 
 ## Next
 - Ideas for later, only if you want them: QR pairing for sync, iPhone widget and share sheet (needs a paid Apple account to be practical), more lookup sources.

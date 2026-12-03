@@ -658,12 +658,13 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Titles that were never matched or have no genre ("Uncategorised"),
-  /// for "Match uncategorised titles". Videos are matched by link instead.
+  /// for "Match uncategorised titles". Titles you saved as typed and gave
+  /// a genre yourself are left alone. Videos are matched by link instead.
   Future<List<MediaItem>> itemsToMatch() {
     return (select(items)
           ..where((t) =>
               t.category.equalsValue(MediaCategory.video).not() &
-              (t.matchState.equalsValue(MatchState.matched).not() |
+              (t.matchState.equalsValue(MatchState.unmatched) |
                   t.genre.equals(kUncategorised)))
           ..orderBy([(t) => OrderingTerm.asc(t.sortTitle)]))
         .get();

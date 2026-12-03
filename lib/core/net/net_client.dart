@@ -100,7 +100,12 @@ class NetClient {
     'open.spotify.com',
     'soundcloud.com',
     'www.reddit.com',
-    // App updates: the newest release of this app on GitHub, and its files.
+  };
+
+  /// App updates only: the newest release of this app on GitHub, and its
+  /// files. Not allowed for lookups or covers, so a cover link can never
+  /// point at GitHub.
+  static const Set<String> updateHosts = {
     'api.github.com',
     'github.com',
     'objects.githubusercontent.com',
@@ -133,11 +138,14 @@ class NetClient {
   /// True if a request for [purpose] would be allowed right now.
   bool mayUse(NetPurpose purpose) => !_isOffline() && _mayUseConnection(purpose);
 
-  static bool isAllowed(Uri url) {
+  /// Whether [url] may be fetched for [purpose]. Update requests may only
+  /// go to [updateHosts]; everything else only to the lookup and image hosts.
+  static bool isAllowed(Uri url, {NetPurpose purpose = NetPurpose.lookup}) {
     if (url.scheme != 'https') return false;
     if (url.userInfo.isNotEmpty) return false;
     if (url.hasPort && url.port != 443) return false;
     final host = url.host.toLowerCase();
+    if (purpose == NetPurpose.update) return updateHosts.contains(host);
     return allowedHosts.contains(host) ||
         allowedHostSuffixes.any(host.endsWith);
   }
@@ -182,7 +190,7 @@ class NetClient {
     for (var hop = 0; hop <= _maxRedirects; hop++) {
       if (_isOffline()) throw const OfflineException();
       if (!_mayUseConnection(purpose)) throw const NotOnWifiException();
-      if (!isAllowed(current)) {
+      if (!isAllowed(current, purpose: purpose)) {
         throw BlockedRequestException('${current.scheme}://${current.host}');
       }
       final request = http.Request('GET', current)
@@ -296,7 +304,7 @@ class NetClient {
       if (!_mayUseConnection(NetPurpose.update)) {
         throw const NotOnWifiException();
       }
-      if (!isAllowed(current)) {
+      if (!isAllowed(current, purpose: NetPurpose.update)) {
         throw BlockedRequestException('${current.scheme}://${current.host}');
       }
       await _waitTurn(current.host.toLowerCase());
@@ -355,8 +363,10 @@ class NetClient {
   }
 
   /// Fetches and decodes JSON. Returns `null` for an empty body.
-  Future<Object?> getJson(Uri url, {int maxBytes = maxJsonBytes}) async {
-    final bytes = await getBytes(url, maxBytes: maxBytes);
+  Future<Object?> getJson(Uri url,
+      {int maxBytes = maxJsonBytes,
+      NetPurpose purpose = NetPurpose.lookup}) async {
+    final bytes = await getBytes(url, maxBytes: maxBytes, purpose: purpose);
     if (bytes.isEmpty) return null;
     return jsonDecode(utf8.decode(bytes, allowMalformed: true));
   }

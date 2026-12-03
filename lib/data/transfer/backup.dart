@@ -9,6 +9,7 @@ import 'package:drift/drift.dart' show Value;
 
 import '../../core/sanitise.dart';
 import '../db/database.dart';
+import '../models.dart';
 import '../tags.dart';
 
 /// Encrypted backup files (.wlbackup).
@@ -276,7 +277,14 @@ MediaItem? _cleanItem(Object? raw) {
     recommendedBy: Value(cleanPersonOrPlace(item.recommendedBy)),
     whereToWatch: Value(cleanPersonOrPlace(item.whereToWatch)),
     watchWith: Value(encodeTags(decodeTags(item.watchWith))),
+    genre: _cleanGenre(item.genre),
+    extraGenres: Value(encodeGenres(decodeGenres(item.extraGenres))),
   );
+}
+
+String _cleanGenre(String raw) {
+  final g = cleanText(raw, maxLength: kMaxGenreLength);
+  return g.isEmpty ? kUncategorised : g;
 }
 
 /// Reads a list of rows from a snapshot, skipping anything malformed.
