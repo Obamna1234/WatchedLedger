@@ -48,8 +48,8 @@ Every release is on the [Releases page](../../releases). New versions appear the
    - Android refuses an update signed with a different key, which is why the signing key must never be lost (see [Signing key](#android-signing-key)).
 
 > APKs from the **Actions** tab (built on every push) are test builds.
-> - They are signed with the release key only if the secrets are set up.
-> - Otherwise they use a throwaway debug key and **won't install over a release build**.
+> - Only builds of `main` are signed with the release key.
+> - Every other branch and pull request gets a throwaway debug key, so its APK **won't install over a release build**.
 
 ### iPhone (free Apple ID, no paid developer account)
 
@@ -140,7 +140,10 @@ The version name comes from `pubspec.yaml` (or the tag). The build number comes 
 
 2. **Back it up.** Store the `.jks` file and its password in your password manager *and* one offline place. If you lose it, you can't update the installed app: you'd have to uninstall, which wipes its data, and reinstall.
 
-3. **Add four repository secrets.** Go to **Settings → Secrets and variables → Actions → New repository secret**:
+3. **Create the protected `release` environment and put four secrets in it** (not repository secrets). Only builds of `main` and `v*` release tags can use it, so no other branch or pull request can reach the key.
+   1. **Settings → Environments → New environment**, name it `release`. If it already exists, click it.
+   2. Under **Deployment branches and tags**, choose **Selected branches and tags**, then **Add deployment branch or tag rule**: type **Branch**, `main`. Add a second rule: type **Tag**, `v*`.
+   3. Under **Environment secrets**, **Add environment secret** four times:
 
    | Secret | Value |
    |---|---|
@@ -151,7 +154,9 @@ The version name comes from `pubspec.yaml` (or the tag). The build number comes 
 
 4. **Never commit the `.jks` file.** `.gitignore` already blocks `*.jks`, `*.keystore` and `key.properties`.
 
-Each build prints the APK's signing-certificate SHA-256 in the run summary. Note it down after your first release so you can spot a wrongly signed build.
+Each signed build prints the APK's signing-certificate SHA-256 in the run summary, and refuses to finish if it isn't the WatchedLedger certificate (`89:7B:41:40:…:BC:7F`).
+
+No workflow ever prints, uploads or copies these secrets. The key only exists while one step builds the signed APK, and is removed straight after.
 
 ### Lookup services
 

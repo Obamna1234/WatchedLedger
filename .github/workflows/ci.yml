@@ -1,5 +1,6 @@
 # Every push to any branch: analyze, test, scan dependencies and build both
 # apps. Download the APK / IPA from the run's "Artifacts" section.
+# Only main gets a release-signed APK; other branches get a debug-signed one.
 name: CI
 
 on:
@@ -19,8 +20,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Every other branch and every pull request: no secrets at all, and a
+  # debug-signed test APK.
   build:
+    if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
     uses: ./.github/workflows/build.yml
     with:
       release: false
-    secrets: inherit
+
+  # main only: the APK is signed in the protected "release" environment
+  # (see build.yml), which only main and v* tags can use.
+  build-main:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/build.yml
+    with:
+      release: false
+      signed: true
+    secrets: inherit # TEMPORARY: until the 4 repository secrets are deleted (signing then comes only from the "release" environment)

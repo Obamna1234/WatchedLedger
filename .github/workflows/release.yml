@@ -69,8 +69,11 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       release: true
+      signed: true
       version: ${{ needs.check.outputs.version }}
-    secrets: inherit
+    # Signing happens in the protected "release" environment (main and v*
+    # tags only), see build.yml.
+    secrets: inherit # TEMPORARY: until the 4 repository secrets are deleted
 
   publish:
     name: Publish GitHub Release

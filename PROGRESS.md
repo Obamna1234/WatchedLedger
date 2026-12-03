@@ -132,6 +132,10 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
 - Ideas for later, only if you want them: QR pairing for sync, iPhone widget and share sheet (needs a paid Apple account to be practical), more lookup sources.
 
 ## Waiting on me (owner)
+- [ ] **Move the signing secrets into a protected `release` environment** (security fix, 2026-12-03). Do these in order, after Claude says the workflow change is merged. Each step is in Claude's message and in README → Android signing key.
+  1. Create the `release` environment (main + `v*` tags only) and add the 4 secrets there.
+  2. Delete the 4 repository secrets.
+  3. Tell Claude, who runs a test build of main and checks it was signed from the environment.
 - [ ] **Try the 1.3.0 beta**, then tell Claude "release it" (or what's wrong). Steps:
   1. On your Android phone, open the GitHub page **Obamna1234/WatchedLedger → Releases** and find **WatchedLedger 1.3.0 (beta)**.
   2. Under **Assets**, tap the `.apk` file and open it when it has downloaded. Choose **Update** (not uninstall): your library stays.
@@ -144,6 +148,13 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
 - [ ] Optional: tell Claude which iPhone and iOS version you have, and whether you use a Mac or a Windows PC, so the README can lead with the right sideloading tool.
 
 ## Decisions made
+- **2026-12-03 Signing key only for main and releases** (owner's security fix). Before this, every branch build received the 4 signing secrets (`secrets: inherit` in ci.yml). Now:
+  - only builds of `main` and `v*` tags can use the key;
+  - it lives in the protected `release` environment;
+  - it is used by one job (Signed Android APK), which also refuses a wrong certificate;
+  - other branches and pull requests build a debug-signed test APK and get no secrets;
+  - no workflow may output, upload or back up a secret.
+  - The key itself wasn't exposed (it wasn't in the 1 Nov backup), so no new key or rotation was needed.
 - **2026-11-19 Optional extra lock on releases:** you could make GitHub ask you to approve every "Release it" run (a protected Environment). Not set up; say if you want it.
 - **2026-11-19 Package pin:** `jni` 1.1.2 and `jni_flutter` 1.0.4+1 are pinned (`dependency_overrides` in pubspec.yaml), because jni 1.2.0 broke `path_provider_android` on Android. Remove the pin when `path_provider_android` is updated for it.
 - **2026-11-19 Beta first:** you chose "beta first, I say yes". A version bump publishes a pre-release. "Release it" (a workflow I run when you say so) makes it the normal release. AltStore/SideStore only see normal releases.
