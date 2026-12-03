@@ -161,10 +161,17 @@ class _LookupSheetState extends State<_LookupSheet> {
     // (buttons or gesture bar), whichever is taller.
     final bottom = math.max(MediaQuery.viewInsetsOf(context).bottom,
         MediaQuery.viewPaddingOf(context).bottom);
-    return Padding(
+    return LayoutBuilder(builder: (context, box) {
+      // Most of the screen, but never taller than the space the sheet has,
+      // so the buttons at the bottom stay on screen on small phones too.
+      var height = MediaQuery.sizeOf(context).height * 0.8;
+      if (box.maxHeight.isFinite) {
+        height = math.min(height, box.maxHeight - bottom);
+      }
+      return Padding(
       padding: EdgeInsets.only(bottom: bottom),
       child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.8,
+        height: height,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -266,5 +273,6 @@ class _LookupSheetState extends State<_LookupSheet> {
         ),
       ),
     );
+    });
   }
 }

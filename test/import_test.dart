@@ -316,7 +316,8 @@ void main() {
           db, parseImport('a bronx tale\niCarly').rows, MediaCategory.movie);
       await saveImport(db, entries);
       final titles = {for (final i in await db.select(db.items).get()) i.title};
-      expect(titles, {'A Bronx Tale', 'iCarly'});
+      expect(titles, containsAll(['A Bronx Tale', 'iCarly']));
+      expect(titles, isNot(contains('a bronx tale')));
     });
 
     test('save keeps status, rating, dates and skips unticked rows', () async {

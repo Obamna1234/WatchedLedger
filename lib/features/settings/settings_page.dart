@@ -8,6 +8,7 @@ import '../data/data_page.dart';
 import '../duplicates/duplicates_page.dart';
 import '../import/import_page.dart';
 import '../match/match_page.dart';
+import '../update/update_page.dart';
 import '../lock/lock_settings_page.dart';
 import '../privacy/privacy_page.dart';
 import '../sync/sync_page.dart';
@@ -34,7 +35,8 @@ class SettingsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('More')),
       body: ListenableBuilder(
-        listenable: Listenable.merge([settings, scope.network, scope.lock]),
+        listenable: Listenable.merge(
+            [settings, scope.network, scope.lock, scope.updater]),
         builder: (context, _) => ListView(
           children: [
             section('Your lists'),
@@ -198,9 +200,17 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
             section('About'),
-            const ListTile(
-              title: Text('Version'),
-              subtitle: Text('$kAppVersion ($kGitCommit)'),
+            ListTile(
+              leading: const Icon(Icons.system_update),
+              title: const Text('App updates'),
+              subtitle: Text(scope.updater?.available != null
+                  ? 'Version ${scope.updater!.available!.version} is ready. '
+                      'Tap to update'
+                  : 'Version $kAppVersion ($kGitCommit)'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const UpdatePage()),
+              ),
             ),
           ],
         ),

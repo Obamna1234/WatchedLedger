@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show File;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -20,7 +21,9 @@ class NotOnWifiException extends OfflineException {
 
 /// What a request is for, so the mobile data setting can allow lookups
 /// (tiny) while holding back cover images (bigger).
-enum NetPurpose { lookup, image }
+/// What a request is for, so the "Use mobile data" setting can decide.
+/// [update] is downloading a new version of the app (tens of MB).
+enum NetPurpose { lookup, image, update }
 
 /// Thrown when a request is refused before sending (not HTTPS, or a host
 /// that isn't on the allowlist).
@@ -97,6 +100,11 @@ class NetClient {
     'open.spotify.com',
     'soundcloud.com',
     'www.reddit.com',
+    // App updates: the newest release of this app on GitHub, and its files.
+    'api.github.com',
+    'github.com',
+    'objects.githubusercontent.com',
+    'release-assets.githubusercontent.com',
   };
 
   /// Image CDNs that the services above redirect cover downloads to.
@@ -270,6 +278,82 @@ class NetClient {
     return builder.takeBytes();
   }
 
+  /// Downloads a large file (a new version of the app) straight to [into],
+  /// with the same rules as every other request: HTTPS only, allowed hosts
+  /// only (re-checked on every redirect), Offline mode and the mobile data
+  /// setting respected. Gives up if nothing arrives for 30 seconds or the
+  /// file is bigger than [maxBytes]. A partial file is deleted.
+  Future<void> download(
+    Uri url,
+    File into, {
+    int maxBytes = 200 * 1024 * 1024,
+    void Function(int received, int? total)? onProgress,
+    bool Function()? cancelled,
+  }) async {
+    var current = url;
+    for (var hop = 0; hop <= _maxRedirects; hop++) {
+      if (_isOffline()) throw const OfflineException();
+      if (!_mayUseConnection(NetPurpose.update)) {
+        throw const NotOnWifiException();
+      }
+      if (!isAllowed(current)) {
+        throw BlockedRequestException('${current.scheme}://${current.host}');
+      }
+      await _waitTurn(current.host.toLowerCase());
+      final request = http.Request('GET', current)
+        ..followRedirects = false
+        ..headers['User-Agent'] = userAgent
+        ..headers['Accept'] = 'application/octet-stream';
+      final response = await _inner.send(request).timeout(timeout);
+      final status = response.statusCode;
+      if (status >= 300 && status < 400) {
+        await response.stream.drain<void>();
+        final location = response.headers['location'];
+        if (location == null) {
+          throw http.ClientException('Redirect without a location', current);
+        }
+        current = current.resolve(location);
+        continue;
+      }
+      if (status != 200) {
+        await response.stream.drain<void>();
+        throw http.ClientException('HTTP $status', current);
+      }
+      final total = response.contentLength;
+      if (total != null && total > maxBytes) {
+        await response.stream.drain<void>();
+        throw http.ClientException('File too large', current);
+      }
+      final sink = into.openWrite();
+      var received = 0;
+      try {
+        await for (final chunk in response.stream
+            .timeout(const Duration(seconds: 30))) {
+          if (cancelled?.call() ?? false) {
+            throw const DownloadCancelled();
+          }
+          received += chunk.length;
+          if (received > maxBytes) {
+            throw http.ClientException('File too large', current);
+          }
+          sink.add(chunk);
+          onProgress?.call(received, total);
+        }
+        await sink.close();
+      } catch (_) {
+        await sink.close().catchError((Object _) {});
+        if (into.existsSync()) into.deleteSync();
+        rethrow;
+      }
+      if (total != null && received != total) {
+        if (into.existsSync()) into.deleteSync();
+        throw http.ClientException('Download was cut short', current);
+      }
+      return;
+    }
+    throw http.ClientException('Too many redirects', url);
+  }
+
   /// Fetches and decodes JSON. Returns `null` for an empty body.
   Future<Object?> getJson(Uri url, {int maxBytes = maxJsonBytes}) async {
     final bytes = await getBytes(url, maxBytes: maxBytes);
@@ -285,4 +369,11 @@ class _BusyException implements Exception {
   const _BusyException(this.status, this.retryAfter);
   final int status;
   final Duration retryAfter;
+}
+
+/// The person stopped a download.
+class DownloadCancelled implements Exception {
+  const DownloadCancelled();
+  @override
+  String toString() => 'Download stopped';
 }

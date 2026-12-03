@@ -142,7 +142,13 @@ List<String> mapGenres(MediaCategory category, Iterable<String> raw) {
           (g) => g == 'Animation' || g == 'Documentary',
           orElse: () => ordered.firstWhere((g) => g != 'Drama',
               orElse: () => ordered.first));
-      return [main, for (final g in ordered) if (g != main) g];
+      // The rest in the source's order, with the broad "Drama" last.
+      return [
+        main,
+        for (final g in ordered)
+          if (g != main && g != 'Drama') g,
+        if (main != 'Drama' && ordered.contains('Drama')) 'Drama',
+      ];
     }
     final curated = curatedGenres(category);
     for (final n in names) {
