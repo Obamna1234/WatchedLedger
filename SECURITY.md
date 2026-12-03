@@ -20,7 +20,11 @@ Please use GitHub's **private vulnerability reporting**: Security tab → *Repor
 - **Backups:** Android system backup is disabled. Your own backups will be encrypted with a password you choose (Argon2id + AES-256-GCM).
 - **Build**
   - R8 shrinking and Dart obfuscation for release builds.
-  - Signing keys exist only as GitHub Secrets and are deleted from the runner after use.
+  - The Android signing key exists only as secrets in the protected `release` environment (deployment branches: `main` and `v*` tags).
+    - Builds of other branches and pull requests never receive it; they get a debug-signed test APK.
+    - It reaches one build step only, as environment variables, and the keystore file is deleted when that step ends.
+    - No workflow prints, uploads or backs up a secret.
+    - A signed APK whose certificate isn't the WatchedLedger one is refused.
 - **Supply chain**
   - Few dependencies, all from the Dart/Flutter teams or the established Drift and secure-storage maintainers.
   - OSV-Scanner runs on every build and blocks releases with known vulnerabilities.

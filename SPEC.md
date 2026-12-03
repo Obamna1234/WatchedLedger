@@ -328,14 +328,14 @@ Agreed staging. Workflows were built first, so every stage produces installable 
 - **`build.yml`** is a reusable workflow with five jobs:
   - version
   - OSV dependency scan (checksum-verified scanner)
-  - Android: analyze, test, signed APK, prints the cert SHA-256
+  - Android: analyze and test, then either a debug-signed test APK (any branch or PR) or, for `main` and releases only, the signed APK in a separate job in the protected `release` environment, which refuses a wrong certificate
   - iOS: unsigned IPA on `macos-latest`
   - debug-symbol artifacts
 - **`ci.yml`** runs on every branch push and every PR; the APK and IPA come out as artifacts kept 14 days.
 - **`release.yml`** runs on tag `vX.Y.Z` and publishes a GitHub Release with the APK, IPA and `SHA256SUMS.txt`. It refuses to publish without the signing key.
 - Build number = minutes since the epoch, so it always increases and Android always accepts the update.
 - All Actions are pinned to commit SHAs. Dependabot runs weekly for pub and Actions.
-- **Secrets:** `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+- **Secrets:** `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. **Changed 2026-12-03 (owner's security fix):** these are environment secrets of the protected `release` environment (deployment branches: `main`; tags: `v*`), no longer repository secrets. Only `ci.yml` on `main` and `release.yml` ask for a signed build. No workflow may output, upload or back up a secret.
 
 ### iOS install without a paid account
 - Free Apple ID limits: 7-day signing, 3 active apps, 10 App IDs per 7 days. The widget and share extension each add an App ID.
