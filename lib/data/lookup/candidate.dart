@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 
 import '../db/database.dart';
 import '../models.dart';
+import '../tags.dart';
 
 /// One possible match returned by a lookup source.
 class LookupCandidate {
@@ -11,6 +12,7 @@ class LookupCandidate {
     required this.sourceId,
     this.year,
     this.genre = kUncategorised,
+    this.extraGenres = const [],
     this.creator,
     this.coverUrl,
     this.pages,
@@ -20,6 +22,10 @@ class LookupCandidate {
   final String title;
   final int? year;
   final String genre;
+
+  /// Other genres the source gave (e.g. Comedy and Science Fiction for an
+  /// Action series), so filters find it under each.
+  final List<String> extraGenres;
   final String? creator;
   final String? coverUrl;
 
@@ -44,6 +50,9 @@ MediaItem applyCandidate(MediaItem item, LookupCandidate c, DateTime now) {
     title: c.title,
     year: Value(c.year ?? item.year),
     genre: c.genre == kUncategorised ? item.genre : c.genre,
+    extraGenres: c.genre == kUncategorised
+        ? Value(item.extraGenres)
+        : Value(encodeGenres(c.extraGenres)),
     creator: Value(c.creator ?? item.creator),
     coverUrl: Value(c.coverUrl ?? item.coverUrl),
     coverFile: coverChanged && c.coverUrl != null
@@ -57,3 +66,4 @@ MediaItem applyCandidate(MediaItem item, LookupCandidate c, DateTime now) {
     updatedAt: now,
   );
 }
+

@@ -4,8 +4,14 @@ import '../models.dart';
 
 /// Maps a source's own genre names onto WatchedLedger's curated genres.
 ///
-/// Rules are checked in priority order across all of the source's genres,
-/// so specific genres ("Science Fiction") beat broad ones ("Drama").
+/// Movies and series: the source's own order decides the main genre (TVmaze
+/// lists Peacemaker as "Action, Comedy, Science-Fiction", so it's Action), but
+/// a broad "Drama" never beats something more specific, and Animation or
+/// Documentary always win because they describe what the thing *is*. The
+/// other genres are kept as extra genres.
+///
+/// Books and games: rules are checked in priority order across all of the
+/// source's genres, so specific genres ("Science Fiction") beat broad ones.
 
 typedef _Rule = (List<String> keywords, String genre);
 
@@ -23,6 +29,7 @@ const List<_Rule> _screenRules = [
   (['romance', 'romantic'], 'Romance'),
   (['comed', 'sitcom'], 'Comedy'),
   (['action'], 'Action'),
+  (['superhero', 'super hero'], 'Action'),
   (['adventure'], 'Adventure'),
   (['family'], 'Family'),
   (['music'], 'Music'),
@@ -97,26 +104,64 @@ bool _hasKeyword(String normalised, String keyword) =>
 /// Returns a curated genre, the first raw genre (where sensible), or
 /// [kUncategorised].
 String mapGenre(MediaCategory category, Iterable<String> raw) {
+  final all = mapGenres(category, raw);
+  return all.isEmpty ? kUncategorised : all.first;
+}
+
+/// The main genre first, then any other genres the source gave (movies and
+/// series only). Empty when nothing sensible was found.
+List<String> mapGenres(MediaCategory category, Iterable<String> raw) {
   final names = [
     for (final r in raw)
       if (cleanText(r).isNotEmpty && r.toLowerCase() != 'podcasts')
         cleanText(r, maxLength: 40),
   ];
-  if (names.isEmpty) return kUncategorised;
+  if (names.isEmpty) return const [];
+  final normalised = [for (final n in names) _normalise(n)];
+
+  if (category == MediaCategory.movie || category == MediaCategory.series) {
+    final rules = category == MediaCategory.series
+        ? [..._seriesOnlyRules, ..._screenRules]
+        : _screenRules;
+    // Where each genre first appears, in the source's order.
+    final firstAt = <String, int>{};
+    for (var i = 0; i < normalised.length; i++) {
+      for (final (keywords, genre) in rules) {
+        for (final k in keywords) {
+          final at = normalised[i].indexOf(' $k');
+          if (at < 0) continue;
+          final pos = i * 1000 + at;
+          if (pos < (firstAt[genre] ?? 1 << 30)) firstAt[genre] = pos;
+        }
+      }
+    }
+    final ordered = firstAt.keys.toList()
+      ..sort((a, b) => firstAt[a]!.compareTo(firstAt[b]!));
+    if (ordered.isNotEmpty) {
+      final main = ordered.firstWhere(
+          (g) => g == 'Animation' || g == 'Documentary',
+          orElse: () => ordered.firstWhere((g) => g != 'Drama',
+              orElse: () => ordered.first));
+      return [main, for (final g in ordered) if (g != main) g];
+    }
+    final curated = curatedGenres(category);
+    for (final n in names) {
+      for (final c in curated) {
+        if (c.toLowerCase() == n.toLowerCase()) return [c];
+      }
+    }
+    return [names.first];
+  }
 
   // 1. Keyword rules in priority order.
   final rules = switch (category) {
-    MediaCategory.movie => _screenRules,
-    MediaCategory.series => [..._seriesOnlyRules, ..._screenRules],
     MediaCategory.book || MediaCategory.audiobook => _bookRules,
-    MediaCategory.podcast => const <_Rule>[],
     MediaCategory.game => _gameRules,
-    MediaCategory.video => const <_Rule>[],
+    _ => const <_Rule>[],
   };
-  final normalised = [for (final n in names) _normalise(n)];
   for (final (keywords, genre) in rules) {
     for (final n in normalised) {
-      if (keywords.any((k) => _hasKeyword(n, k))) return genre;
+      if (keywords.any((k) => _hasKeyword(n, k))) return [genre];
     }
   }
 
@@ -124,13 +169,13 @@ String mapGenre(MediaCategory category, Iterable<String> raw) {
   final curated = curatedGenres(category);
   for (final n in names) {
     for (final c in curated) {
-      if (c.toLowerCase() == n.toLowerCase()) return c;
+      if (c.toLowerCase() == n.toLowerCase()) return [c];
     }
   }
 
   // 3. Book subjects are too messy to show raw; others are usually fine.
   if (category == MediaCategory.book || category == MediaCategory.audiobook) {
-    return kUncategorised;
+    return const [];
   }
-  return names.first;
+  return [names.first];
 }

@@ -4,6 +4,7 @@ import '../../core/net/net_client.dart';
 import '../../core/sanitise.dart';
 import '../db/database.dart';
 import '../lookup/candidate.dart';
+import '../lookup/batch.dart';
 import '../lookup/lookup_service.dart';
 import '../models.dart';
 import '../tags.dart';
@@ -94,27 +95,35 @@ Future<void> lookupAll(
   List<ImportEntry> entries, {
   void Function(int done, int total)? onProgress,
   bool Function()? cancelled,
+  int workers = 4,
 }) async {
   final todo = [
     for (final e in entries)
       if (e.include && !e.looked && !e.confirmed) e,
   ];
   var done = 0;
+  var offline = false;
   onProgress?.call(0, todo.length);
-  for (final e in todo) {
-    if (cancelled?.call() ?? false) return;
-    try {
-      final result = await lookup.search(e.row.query, e.category);
-      final pick = LookupService.confidentMatch(e.row.query, result.candidates);
-      if (pick != null) e.match = await lookup.details(pick);
-      e.looked = true;
-    } on OfflineException {
-      return; // offline or not on Wi-Fi: the rest are matched later
-    } catch (_) {
-      e.looked = true;
-    }
-    onProgress?.call(++done, todo.length);
-  }
+  await runInParallel<ImportEntry>(
+    todo,
+    workers: workers,
+    stop: () => offline || (cancelled?.call() ?? false),
+    (e) async {
+      try {
+        final result = await lookup.search(e.row.query, e.category);
+        final pick =
+            LookupService.confidentMatch(e.row.query, result.candidates);
+        if (pick != null) e.match = await lookup.details(pick);
+        e.looked = true;
+      } on OfflineException {
+        offline = true; // offline or not on Wi-Fi: the rest are matched later
+        return;
+      } catch (_) {
+        e.looked = true;
+      }
+      onProgress?.call(++done, todo.length);
+    },
+  );
 }
 
 /// Saves every ticked entry. Returns how many were added.
@@ -126,9 +135,11 @@ Future<int> saveImport(AppDatabase db, List<ImportEntry> entries,
   await db.transaction(() async {
     for (final e in entries) {
       if (!e.include) continue;
-      final title = cleanTitle(e.title);
-      if (title.isEmpty) continue;
       final m = e.match;
+      // Matched: the official name. Saved as typed: tidy capitals
+      // ("a bronx tale" → "A Bronx Tale").
+      final title = m == null ? tidyTitleCase(e.title) : cleanTitle(e.title);
+      if (title.isEmpty) continue;
       final r = e.row;
       final done = e.status == ListStatus.done;
       final id = await db.into(db.items).insert(ItemsCompanion.insert(
@@ -143,6 +154,7 @@ Future<int> saveImport(AppDatabase db, List<ImportEntry> entries,
             genre: m == null || m.genre == kUncategorised
                 ? const Value.absent()
                 : Value(m.genre),
+            extraGenres: Value(encodeGenres(m?.extraGenres ?? const [])),
             creator: Value(m?.creator ?? r.creator),
             coverUrl: Value(m?.coverUrl),
             source: Value(m?.source),

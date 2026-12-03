@@ -249,6 +249,7 @@ class AppDatabase extends _$AppDatabase {
     String? typedTitle,
     int? year,
     String? genre,
+    List<String> extraGenres = const [],
     String? creator,
     String? coverUrl,
     int? pages,
@@ -274,6 +275,7 @@ class AppDatabase extends _$AppDatabase {
       uid: Value(newUid()),
       year: Value(year),
       genre: genre == null ? const Value.absent() : Value(genre),
+      extraGenres: Value(encodeGenres(extraGenres)),
       creator: Value(creator),
       coverUrl: Value(coverUrl),
       pages: Value(pages),
@@ -652,6 +654,18 @@ class AppDatabase extends _$AppDatabase {
                   t.lookupAttemptedAt.isSmallerThanValue(notSince)))
           ..orderBy([(t) => OrderingTerm.desc(t.addedAt)])
           ..limit(limit))
+        .get();
+  }
+
+  /// Titles that were never matched or have no genre ("Uncategorised"),
+  /// for "Match uncategorised titles". Videos are matched by link instead.
+  Future<List<MediaItem>> itemsToMatch() {
+    return (select(items)
+          ..where((t) =>
+              t.category.equalsValue(MediaCategory.video).not() &
+              (t.matchState.equalsValue(MatchState.matched).not() |
+                  t.genre.equals(kUncategorised)))
+          ..orderBy([(t) => OrderingTerm.asc(t.sortTitle)]))
         .get();
   }
 

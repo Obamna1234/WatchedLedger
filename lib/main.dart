@@ -70,6 +70,7 @@ class _BootAppState extends State<BootApp> {
         // Wi-Fi is always fine; on mobile data the setting decides.
         mayUseConnection: (purpose) =>
             !network.isMetered || settings.mobileData.allows(purpose),
+        hostSpacing: NetClient.politeSpacing,
       );
       final lookup = LookupService(net);
       final covers = await CoverCache.open(net);

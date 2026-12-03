@@ -130,6 +130,7 @@ class MoreByService {
         title: title,
         year: yearOf(show['premiered']),
         genre: mapGenre(MediaCategory.series, strList(show, 'genres')),
+        extraGenres: mapGenres(MediaCategory.series, strList(show, 'genres')).skip(1).toList(),
         creator: personName,
         coverUrl: safeImageUrl(image?['medium']),
         source: 'tvmaze',

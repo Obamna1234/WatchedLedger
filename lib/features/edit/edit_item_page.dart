@@ -52,6 +52,7 @@ class _EditItemPageState extends State<EditItemPage> {
       TextEditingController(text: widget.item.year?.toString() ?? '');
   late final TextEditingController _genre =
       TextEditingController(text: widget.item.genre);
+  late List<String> _extraGenres = decodeGenres(widget.item.extraGenres);
   late final TextEditingController _creator =
       TextEditingController(text: widget.item.creator ?? '');
   late final TextEditingController _where =
@@ -137,6 +138,10 @@ class _EditItemPageState extends State<EditItemPage> {
       status: _status,
       year: Value(int.tryParse(_year.text.trim())),
       genre: genre.isEmpty ? kUncategorised : genre,
+      extraGenres: Value(encodeGenres([
+        for (final g in _extraGenres)
+          if (g.toLowerCase() != genre.toLowerCase()) g,
+      ])),
       creator: Value(creator.isEmpty ? null : creator),
       rating: Value(_rating),
       note: Value(note.isEmpty ? null : note),
@@ -214,7 +219,10 @@ class _EditItemPageState extends State<EditItemPage> {
   void _applyCandidate(LookupCandidate c) {
     _title.text = c.title;
     if (c.year != null) _year.text = '${c.year}';
-    if (c.genre != kUncategorised) _genre.text = c.genre;
+    if (c.genre != kUncategorised) {
+      _genre.text = c.genre;
+      _extraGenres = c.extraGenres;
+    }
     if (c.creator != null) _creator.text = c.creator!;
     if (c.coverUrl != null && c.coverUrl != _coverUrl) {
       _coverUrl = c.coverUrl;
@@ -452,6 +460,9 @@ class _EditItemPageState extends State<EditItemPage> {
               controller: _genre,
               decoration: InputDecoration(
                 labelText: 'Genre',
+                helperText: _extraGenres.isEmpty
+                    ? null
+                    : 'Also: ${_extraGenres.join(', ')}',
                 border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
                   tooltip: 'Pick a genre',

@@ -48,6 +48,9 @@ class _HomePageState extends State<HomePage> {
   HomeWidgetSync? _widgetSync;
   bool _backupChecked = false;
 
+  /// Several items are selected on the list (the Add button is hidden).
+  bool _selecting = false;
+
   @override
   void initState() {
     super.initState();
@@ -277,7 +280,8 @@ class _HomePageState extends State<HomePage> {
       search: _search,
       child: Scaffold(
         appBar: _appBar(context),
-        floatingActionButton: _search.active
+        // Hidden while selecting, so it doesn't cover the selection bar.
+        floatingActionButton: _search.active || _selecting
             ? null
             : FloatingActionButton.extended(
                 heroTag: 'add',
@@ -300,6 +304,11 @@ class _HomePageState extends State<HomePage> {
                 status: _statuses[_current]!,
                 onSearch: _openSearch,
                 onImport: _openImport,
+                onSelecting: (on) {
+                  if (mounted && on != _selecting) {
+                    setState(() => _selecting = on);
+                  }
+                },
               ),
             ),
           ],

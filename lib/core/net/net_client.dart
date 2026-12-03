@@ -46,15 +46,37 @@ class NetClient {
     required bool Function() isOffline,
     bool Function(NetPurpose purpose)? mayUseConnection,
     http.Client? inner,
+    Map<String, Duration> hostSpacing = const {},
+    Future<void> Function(Duration wait)? sleep,
   })  : _isOffline = isOffline,
         _mayUseConnection = mayUseConnection ?? _always,
-        _inner = inner ?? http.Client();
+        _inner = inner ?? http.Client(),
+        _spacing = hostSpacing,
+        _sleep = sleep ?? Future<void>.delayed;
 
   static bool _always(NetPurpose _) => true;
 
   final bool Function() _isOffline;
   final bool Function(NetPurpose purpose) _mayUseConnection;
   final http.Client _inner;
+  final Map<String, Duration> _spacing;
+  final Future<void> Function(Duration wait) _sleep;
+  final Map<String, DateTime> _nextSlot = {};
+
+  /// The gaps the app keeps between requests to the same free service, so
+  /// looking up many titles at once never hammers it. TVmaze allows about
+  /// 20 requests every 10 seconds.
+  static const Map<String, Duration> politeSpacing = {
+    'api.tvmaze.com': Duration(milliseconds: 550),
+    'en.wikipedia.org': Duration(milliseconds: 100),
+    'www.wikidata.org': Duration(milliseconds: 150),
+    'itunes.apple.com': Duration(milliseconds: 300),
+    'openlibrary.org': Duration(milliseconds: 250),
+    'www.googleapis.com': Duration(milliseconds: 250),
+  };
+
+  /// How often a "too many requests" answer is retried, after a short wait.
+  static const int _busyRetries = 2;
 
   static const Set<String> allowedHosts = {
     'itunes.apple.com',
@@ -119,8 +141,32 @@ class NetClient {
     int maxBytes = maxJsonBytes,
     String accept = 'application/json',
     NetPurpose purpose = NetPurpose.lookup,
-  }) =>
-      _fetch(url, maxBytes, accept, purpose).timeout(timeout);
+  }) async {
+    for (var attempt = 0;; attempt++) {
+      await _waitTurn(url.host.toLowerCase());
+      try {
+        return await _fetch(url, maxBytes, accept, purpose).timeout(timeout);
+      } on _BusyException catch (busy) {
+        // The service asked us to slow down: wait a little and try again.
+        if (attempt >= _busyRetries) {
+          throw http.ClientException('HTTP ${busy.status}', url);
+        }
+        await _sleep(busy.retryAfter);
+      }
+    }
+  }
+
+  /// Keeps [politeSpacing] between requests to the same host.
+  Future<void> _waitTurn(String host) async {
+    final gap = _spacing[host];
+    if (gap == null) return;
+    final now = DateTime.now();
+    final next = _nextSlot[host];
+    final at = next == null || next.isBefore(now) ? now : next;
+    _nextSlot[host] = at.add(gap);
+    final wait = at.difference(now);
+    if (wait > Duration.zero) await _sleep(wait);
+  }
 
   Future<Uint8List> _fetch(
       Uri url, int maxBytes, String accept, NetPurpose purpose) async {
@@ -146,6 +192,13 @@ class NetClient {
         }
         current = current.resolve(location);
         continue;
+      }
+      if (status == 429 || status == 503) {
+        await response.stream.drain<void>();
+        final seconds = int.tryParse(response.headers['retry-after'] ?? '');
+        throw _BusyException(
+            status,
+            Duration(seconds: (seconds ?? 2).clamp(1, 10)));
       }
       if (status != 200) {
         await response.stream.drain<void>();
@@ -225,4 +278,11 @@ class NetClient {
   }
 
   void close() => _inner.close();
+}
+
+/// A service answered "too many requests" or "busy, try later".
+class _BusyException implements Exception {
+  const _BusyException(this.status, this.retryAfter);
+  final int status;
+  final Duration retryAfter;
 }

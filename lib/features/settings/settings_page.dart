@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../data/data_page.dart';
 import '../duplicates/duplicates_page.dart';
 import '../import/import_page.dart';
+import '../match/match_page.dart';
 import '../lock/lock_settings_page.dart';
 import '../privacy/privacy_page.dart';
 import '../sync/sync_page.dart';
@@ -53,6 +54,16 @@ class SettingsPage extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const DataPage()),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.travel_explore),
+              title: const Text('Match uncategorised titles'),
+              subtitle: const Text('Look up titles saved as typed, e.g. '
+                  'after "Skip the rest" on an import'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const MatchPage()),
               ),
             ),
             ListTile(

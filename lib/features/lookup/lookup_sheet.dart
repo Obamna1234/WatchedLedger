@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -155,8 +157,12 @@ class _LookupSheetState extends State<_LookupSheet> {
       status = 'From ${result.sourcesTried.last}. Tap the right one.';
     }
 
+    // Keep clear of the keyboard and of the phone's own navigation bar
+    // (buttons or gesture bar), whichever is taller.
+    final bottom = math.max(MediaQuery.viewInsetsOf(context).bottom,
+        MediaQuery.viewPaddingOf(context).bottom);
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.only(bottom: bottom),
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * 0.8,
         child: Column(

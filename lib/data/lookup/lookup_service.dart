@@ -27,6 +27,29 @@ class ParsedQuery {
     }
     return ParsedQuery(clean, null);
   }
+
+  /// Words people add that aren't part of the title: "peacemaker tv series
+  /// foxtel" → "peacemaker". Only used when the full text finds nothing.
+  static final RegExp _extras = RegExp(
+      r'(?<![\p{L}\p{N}])(?:'
+      r'tv\s*show|tv\s*series|mini-?series|the\s*series|series|tv|t\.v\.|show|'
+      r'season\s*\d+|seasons?|s\d{1,2}(?:\s*e\d{1,3})?|episodes?(?:\s*\d+)?|ep\s*\d+|'
+      r'movie|film|the\s*book|book|novel|audio\s*book|podcast|documentary|doco|'
+      r'netflix|foxtel(?:\s*now)?|binge|stan|hbo(?:\s*max)?|disney\s*plus|disney\+?|'
+      r'prime\s*video|amazon(?:\s*prime)?|apple\s*tv\+?|paramount\+?|hulu|youtube|'
+      r'kayo|iview|sbs\s*on\s*demand|crunchyroll|on|watch'
+      r')(?![\p{L}\p{N}+])',
+      caseSensitive: false,
+      unicode: true);
+
+  /// [raw] without those extra words, or null if there were none (or
+  /// nothing would be left).
+  static String? withoutExtras(String raw) {
+    final stripped = cleanText(raw.replaceAll(_extras, ' ')
+        .replaceAll(RegExp(r'\s*[-–—|:,]\s*$'), ''));
+    if (stripped.isEmpty || matchKey(stripped) == matchKey(raw)) return null;
+    return stripped;
+  }
 }
 
 class LookupResult {
@@ -85,9 +108,38 @@ class LookupService {
         MediaCategory.video => const <LookupProvider>[],
       };
 
-  /// Tries each source in turn until one returns results.
+  /// Tries each source in turn until one returns results. If nothing is
+  /// found, tries again without extra words ("tv series", "netflix",
+  /// "season 2"…), then with the last word or two dropped. Whatever is found
+  /// keeps its official title.
   /// Throws [OfflineException] if Offline mode is on.
   Future<LookupResult> search(String raw, MediaCategory category) async {
+    var result = await _searchOnce(raw, category);
+    if (result.candidates.isNotEmpty || result.couldNotReach) return result;
+    for (final shorter in fallbackQueries(raw)) {
+      final again = await _searchOnce(shorter, category);
+      if (again.candidates.isNotEmpty) return again;
+      if (again.couldNotReach) break;
+      result = again;
+    }
+    return result;
+  }
+
+  /// The shorter searches to try, in order, when [raw] finds nothing.
+  static List<String> fallbackQueries(String raw) {
+    final out = <String>[];
+    final base = ParsedQuery.withoutExtras(raw) ?? cleanText(raw);
+    if (matchKey(base) != matchKey(raw)) out.add(base);
+    // Then drop words from the end, keeping at least two words.
+    var words = base.split(' ');
+    for (var i = 0; i < 2 && words.length > 2; i++) {
+      words = words.sublist(0, words.length - 1);
+      out.add(words.join(' '));
+    }
+    return out;
+  }
+
+  Future<LookupResult> _searchOnce(String raw, MediaCategory category) async {
     final query = ParsedQuery.parse(raw);
     if (query.text.isEmpty) return const LookupResult([], []);
     final tried = <String>[];
@@ -193,6 +245,14 @@ class LookupService {
   /// should choose. Clear = the only exact title match (and the year matches
   /// when a year was typed).
   static LookupCandidate? confidentMatch(
+      String raw, List<LookupCandidate> candidates) {
+    final exact = _confident(raw, candidates);
+    if (exact != null) return exact;
+    final stripped = ParsedQuery.withoutExtras(raw);
+    return stripped == null ? null : _confident(stripped, candidates);
+  }
+
+  static LookupCandidate? _confident(
       String raw, List<LookupCandidate> candidates) {
     final query = ParsedQuery.parse(raw);
     final key = matchKey(query.text);

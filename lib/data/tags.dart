@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../core/sanitise.dart';
 import 'db/database.dart';
+import 'models.dart';
 
 const int kMaxTagLength = 40;
 const int kMaxTagsPerItem = 20;
@@ -42,3 +43,23 @@ String? encodeTags(Iterable<String> tags) {
 }
 
 List<String> itemTags(MediaItem i) => decodeTags(i.tags);
+
+/// Extra genres are stored like tags: a small JSON list, or null if none.
+String? encodeGenres(List<String> genres) {
+  final clean = [
+    for (final g in genres)
+      if (g.trim().isNotEmpty && g != kUncategorised) g.trim(),
+  ];
+  return clean.isEmpty ? null : jsonEncode(clean.take(6).toList());
+}
+
+List<String> decodeGenres(String? raw) {
+  if (raw == null || raw.isEmpty) return const [];
+  try {
+    final v = jsonDecode(raw);
+    if (v is! List) return const [];
+    return [for (final g in v) if (g is String && g.isNotEmpty) g];
+  } catch (_) {
+    return const [];
+  }
+}
