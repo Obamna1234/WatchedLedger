@@ -10,7 +10,7 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
 **Stage 6 (tracking and sync) is merged** (2026-11-17) and released as **v1.0.0**.
 **Stages 7 and 8 (your requests after 1.0) are merged** (2026-11-17) and released as **v1.1.0**.
 **Stage 9 (simpler navigation) is merged** (2026-11-18) and released as **v1.2.0**.
-**Stage 10 (release checklist) is merged** (2026-11-19). **v1.3.0 is out as a beta**; it becomes the normal release when you say "release it".
+**Stage 10 (release checklist) is merged** (2026-11-19). **v1.3.0 was released** on 2026-12-03 (owner said "release it"); its database is saved as a test fixture.
 
 ## Done
 - **Proposal:** structure, packages and tech choices, written up in SPEC.md §13.
@@ -128,7 +128,7 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
   - the demo video's speed setting only accepts a number.
 
 ## Next
-- The 1.3.0 beta: try it, then say "release it".
+- Nothing planned. Ideas for later, only if you want them: QR pairing for sync, iPhone widget and share sheet, more lookup sources.
 - Ideas for later, only if you want them: QR pairing for sync, iPhone widget and share sheet (needs a paid Apple account to be practical), more lookup sources.
 
 ## Waiting on me (owner)
@@ -136,7 +136,7 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
   1. Create the `release` environment (main + `v*` tags only) and add the 4 secrets there.
   2. Delete the 4 repository secrets.
   3. Tell Claude, who runs a test build of main and checks it was signed from the environment.
-- [ ] **Try the 1.3.0 beta**, then tell Claude "release it" (or what's wrong). Steps:
+- [x] **Try the 1.3.0 beta**, then tell Claude "release it" (or what's wrong). Released 2026-12-03. Steps:
   1. On your Android phone, open the GitHub page **Obamna1234/WatchedLedger → Releases** and find **WatchedLedger 1.3.0 (beta)**.
   2. Under **Assets**, tap the `.apk` file and open it when it has downloaded. Choose **Update** (not uninstall): your library stays.
   3. Check what you use most: add, tick, search, import. If you use the PIN lock, check you can unlock with the PIN.
