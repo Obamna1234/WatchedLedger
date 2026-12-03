@@ -39,10 +39,6 @@ Map<String, Object?> _release(String version) => {
       ],
     };
 
-http.Response _json(Object body) => http.Response.bytes(
-    utf8.encode(jsonEncode(body)), 200,
-    headers: {'content-type': 'application/json'});
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -285,7 +281,7 @@ void main() {
   group('L3: genres from backups and the other phone are cleaned', () {
     test('extra genres: text cleaned, short, no repeats, at most 6', () {
       final raw = jsonEncode([
-        'Action\u0000‮',
+        'Action\u0000\u202E',
         'Action',
         'x' * 500,
         kUncategorised,
@@ -310,11 +306,11 @@ void main() {
           status: ListStatus.todo,
           title: 'Made Up Film');
       final json = (await db.itemById(id))!.toJson()
-        ..['genre'] = 'Drama‮${'y' * 300}'
+        ..['genre'] = 'Drama\u202E${'y' * 300}'
         ..['extraGenres'] = jsonEncode(['Comedy\u0007', 'Comedy']);
       final clean = cleanSnapshotItem(json)!;
       expect(clean.genre.length, lessThanOrEqualTo(kMaxGenreLength));
-      expect(clean.genre, isNot(contains('‮')));
+      expect(clean.genre, isNot(contains('\u202E')));
       expect(decodeGenres(clean.extraGenres), ['Comedy']);
 
       final blank = cleanSnapshotItem(
