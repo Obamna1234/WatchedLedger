@@ -35,6 +35,41 @@ String cleanText(String raw, {int maxLength = kMaxTitleLength}) {
 
 String cleanTitle(String raw) => cleanText(raw);
 
+const Set<String> _smallWords = {
+  'a', 'an', 'and', 'as', 'at', 'but', 'by', 'de', 'for', 'from', 'in', //
+  'into', 'nor', 'of', 'on', 'or', 'over', 'the', 'to', 'vs', 'with',
+};
+final RegExp _roman = RegExp(r'^(?:i{1,3}|iv|vi{0,3}|ix|xi{0,3})$');
+final RegExp _hasLower = RegExp(r'\p{Ll}', unicode: true);
+final RegExp _hasUpper = RegExp(r'\p{Lu}', unicode: true);
+final RegExp _letterRun = RegExp(r"[\p{L}\p{N}']+", unicode: true);
+
+/// A title someone typed in all lowercase ("a bronx tale") or ALL CAPS
+/// becomes Title Case ("A Bronx Tale"). Titles with deliberate capitals
+/// ("iCarly", "Spider-Man") are left exactly as typed.
+String tidyTitleCase(String raw) {
+  final s = cleanTitle(raw);
+  final lower = !_hasUpper.hasMatch(s);
+  final upper = !_hasLower.hasMatch(s);
+  if (!(lower || upper) || !(_hasLower.hasMatch(s) || _hasUpper.hasMatch(s))) {
+    return s;
+  }
+  final words = _letterRun.allMatches(s).toList();
+  var i = 0;
+  return s.toLowerCase().replaceAllMapped(_letterRun, (m) {
+    final w = m.group(0)!;
+    final first = i == 0;
+    final last = i == words.length - 1;
+    // After a colon or dash a new phrase starts ("Alien: the Director's Cut").
+    final before = s.substring(0, m.start).trimRight();
+    final startsPhrase = before.endsWith(':') || before.endsWith(' -');
+    i++;
+    if (_roman.hasMatch(w) && !first) return w.toUpperCase();
+    if (!first && !last && !startsPhrase && _smallWords.contains(w)) return w;
+    return w[0].toUpperCase() + w.substring(1);
+  });
+}
+
 final RegExp _nonAlphanumeric = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
 final RegExp _leadingArticle = RegExp(r'^(the|a|an) ');
 

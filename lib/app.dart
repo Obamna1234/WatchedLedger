@@ -7,6 +7,7 @@ import 'core/net/net_client.dart';
 import 'core/net/network_status.dart';
 import 'core/settings.dart';
 import 'core/theme.dart';
+import 'core/update/app_updater.dart';
 import 'data/covers/cover_cache.dart';
 import 'data/db/database.dart';
 import 'data/lookup/background_matcher.dart';
@@ -26,6 +27,7 @@ class AppServices {
     required this.matcher,
     this.lock,
     this.reminders,
+    this.updater,
   });
 
   final AppDatabase db;
@@ -37,6 +39,7 @@ class AppServices {
   final BackgroundMatcher matcher;
   final AppLock? lock;
   final ReminderService? reminders;
+  final AppUpdater? updater;
 }
 
 class WatchedLedgerApp extends StatelessWidget {
@@ -86,6 +89,7 @@ class WatchedLedgerApp extends StatelessWidget {
       matcher: services.matcher,
       lock: services.lock,
       reminders: services.reminders,
+      updater: services.updater,
       child: child,
     );
   }

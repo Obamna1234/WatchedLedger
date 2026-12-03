@@ -310,6 +310,16 @@ void main() {
       expect(entries.single.looked, isFalse);
     });
 
+    test("titles saved as typed get tidy capitals (owner's example)",
+        () async {
+      final entries = await prepareImport(
+          db, parseImport('a bronx tale\niCarly').rows, MediaCategory.movie);
+      await saveImport(db, entries);
+      final titles = {for (final i in await db.select(db.items).get()) i.title};
+      expect(titles, containsAll(['A Bronx Tale', 'iCarly']));
+      expect(titles, isNot(contains('a bronx tale')));
+    });
+
     test('save keeps status, rating, dates and skips unticked rows', () async {
       const csv = 'Date,Name,Year,Letterboxd URI,Rating,Watched Date\n'
           '2024-01-02,Heat,1995,u,4,2024-01-01\n'

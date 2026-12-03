@@ -178,8 +178,9 @@ class _ImportPageState extends State<ImportPage> {
     final missed = _entries.where((e) => e.include && !e.looked).length;
     setState(() {
       _lookupNote = missed > 0
-          ? '$missed titles were not looked up. They are saved as typed and '
-              'matched later.'
+          ? '$missed titles were not looked up. They are saved as typed '
+              '(in Uncategorised). Tap "Match them" there, or More → Match '
+              'uncategorised titles, to look them up later.'
           : null;
       _phase = _Phase.review;
     });
@@ -347,12 +348,15 @@ class _ImportPageState extends State<ImportPage> {
               const SizedBox(height: 16),
               Text('$_done of $_total', style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
-              Text('Only each title is sent, one at a time.',
+              Text(
+                  'Only each title is sent. A few are looked up at once, '
+                  "spaced out so the free services aren't overloaded.",
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall),
               const SizedBox(height: 24),
               TextButton(
                 onPressed: () => _cancel = true,
-                child: const Text('Skip the rest'),
+                child: const Text('Skip the rest (save them as typed)'),
               ),
             ],
           ),

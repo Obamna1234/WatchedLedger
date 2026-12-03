@@ -16,7 +16,9 @@ import 'package:watchedledger/data/covers/cover_cache.dart';
 import 'package:watchedledger/data/db/database.dart';
 import 'package:watchedledger/data/lookup/lookup_service.dart';
 import 'package:watchedledger/data/models.dart';
+import 'package:watchedledger/data/tags.dart';
 import 'package:watchedledger/features/add/quick_add_bar.dart';
+import 'package:watchedledger/features/match/match_page.dart';
 
 http.Response jsonResponse(Object body) => http.Response.bytes(
     utf8.encode(jsonEncode(body)), 200,
@@ -55,6 +57,18 @@ Future<http.Response> fakeServices(http.Request req) async {
     return jsonResponse({'pages': []});
   }
   if (req.url.host == 'api.tvmaze.com') {
+    if ((q['q'] ?? '').toLowerCase() == 'peacemaker') {
+      return jsonResponse([
+        {
+          'show': {
+            'id': 158224,
+            'name': 'Peacemaker',
+            'premiered': '2022-01-13',
+            'genres': ['Action', 'Comedy', 'Science-Fiction'],
+          },
+        },
+      ]);
+    }
     if ((q['q'] ?? '').toLowerCase().startsWith('sever')) {
       return jsonResponse([
         {
@@ -191,7 +205,9 @@ void main() {
     expect(item.title, 'Severance');
     expect(item.typedTitle, 'Severence');
     expect(item.year, 2022);
-    expect(item.genre, 'Science Fiction');
+    expect(item.genre, 'Mystery');
+    expect(decodeGenres(item.extraGenres), ['Science Fiction', 'Drama'],
+        reason: 'the other genres are kept, so filters find it under each');
     expect(item.matchState, MatchState.matched);
     expect(find.textContaining('Added "Severance (2022)"'), findsOneWidget);
     await finish(tester);
@@ -287,5 +303,62 @@ void main() {
     expect(item.matchState, MatchState.unmatched);
     await finish(tester);
   });
-}
 
+  testWidgets(
+      'Match uncategorised: clear ones are filed with the official title, '
+      'the rest are listed and can get tidy capitals', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final settings = SettingsController(db);
+    final net = NetClient(
+      isOffline: () => settings.offlineMode,
+      inner: MockClient(fakeServices),
+    );
+    await settle(tester, db.readSettings());
+    // As "Skip the rest" on an import leaves them: saved as typed.
+    await settle(
+        tester,
+        db.addItem(
+            category: MediaCategory.series,
+            status: ListStatus.todo,
+            title: 'peacemaker tv series foxtel'));
+    await settle(
+        tester,
+        db.addItem(
+            category: MediaCategory.movie,
+            status: ListStatus.todo,
+            title: 'a bronx tale'));
+
+    await tester.pumpWidget(AppScope(
+      db: db,
+      settings: settings,
+      net: net,
+      lookup: LookupService(net),
+      covers: CoverCache(net, Directory.systemTemp),
+      network: NetworkStatus(),
+      child: const MaterialApp(home: MatchPage()),
+    ));
+    for (var i = 0; i < 6; i++) {
+      await pumpABit(tester);
+    }
+
+    expect(find.textContaining('1 matched and filed. 1 need you'),
+        findsOneWidget);
+    var all = await settle(tester, db.select(db.items).get());
+    final peacemaker = all.firstWhere((i) => i.category == MediaCategory.series);
+    expect(peacemaker.title, 'Peacemaker',
+        reason: 'the official title, not what was typed');
+    expect(peacemaker.typedTitle, 'peacemaker tv series foxtel');
+    expect(peacemaker.genre, 'Action');
+    expect(peacemaker.matchState, MatchState.matched);
+
+    // Nothing found for the other one: tidy its capitals instead.
+    expect(find.text('a bronx tale'), findsOneWidget);
+    await tester.tap(find.text('Tidy capital letters'));
+    await pumpABit(tester);
+    all = await settle(tester, db.select(db.items).get());
+    expect(all.firstWhere((i) => i.category == MediaCategory.movie).title,
+        'A Bronx Tale');
+    await finish(tester);
+  });
+}

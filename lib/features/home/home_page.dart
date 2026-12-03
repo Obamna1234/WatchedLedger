@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/app_scope.dart';
+import '../../core/update/app_updater.dart';
 import '../../core/home_widget_sync.dart';
 import '../../core/share_receiver.dart';
 import '../../data/db/database.dart';
@@ -17,6 +18,7 @@ import '../data/backup_reminder.dart';
 import '../data/data_page.dart';
 import '../folders/folders_page.dart';
 import '../import/import_page.dart';
+import '../update/update_page.dart';
 import '../lists/category_page.dart';
 import '../picker/picker_page.dart';
 import '../search/list_search.dart';
@@ -47,6 +49,9 @@ class _HomePageState extends State<HomePage> {
   final FocusNode _searchFocus = FocusNode();
   HomeWidgetSync? _widgetSync;
   bool _backupChecked = false;
+
+  /// Several items are selected on the list (the Add button is hidden).
+  bool _selecting = false;
 
   @override
   void initState() {
@@ -121,6 +126,38 @@ class _HomePageState extends State<HomePage> {
       _widgetSync = HomeWidgetSync(scope.db, scope.lock)
         ..start(onQuickAdd: _quickAdd);
     }
+    if (_updater == null && scope.updater != null) {
+      _updater = scope.updater!..addListener(_onUpdateFound);
+    }
+  }
+
+  AppUpdater? _updater;
+  String? _bannerFor;
+
+  /// A newer version was found: say so once, at the top of the screen.
+  void _onUpdateFound() {
+    final release = _updater?.available;
+    if (!mounted || release == null || _bannerFor == release.version) return;
+    _bannerFor = release.version;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showMaterialBanner(MaterialBanner(
+      leading: const Icon(Icons.system_update),
+      content: Text('WatchedLedger ${release.version} is ready.'),
+      actions: [
+        TextButton(
+          onPressed: messenger.hideCurrentMaterialBanner,
+          child: const Text('Later'),
+        ),
+        TextButton(
+          onPressed: () {
+            messenger.hideCurrentMaterialBanner();
+            unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const UpdatePage())));
+          },
+          child: const Text('Update'),
+        ),
+      ],
+    ));
   }
 
   /// The widget's "+" was tapped: open the Add sheet.
@@ -196,6 +233,7 @@ class _HomePageState extends State<HomePage> {
     _searchText.dispose();
     _searchFocus.dispose();
     _widgetSync?.dispose();
+    _updater?.removeListener(_onUpdateFound);
     super.dispose();
   }
 
@@ -277,7 +315,8 @@ class _HomePageState extends State<HomePage> {
       search: _search,
       child: Scaffold(
         appBar: _appBar(context),
-        floatingActionButton: _search.active
+        // Hidden while selecting, so it doesn't cover the selection bar.
+        floatingActionButton: _search.active || _selecting
             ? null
             : FloatingActionButton.extended(
                 heroTag: 'add',
@@ -300,6 +339,11 @@ class _HomePageState extends State<HomePage> {
                 status: _statuses[_current]!,
                 onSearch: _openSearch,
                 onImport: _openImport,
+                onSelecting: (on) {
+                  if (mounted && on != _selecting) {
+                    setState(() => _selecting = on);
+                  }
+                },
               ),
             ),
           ],

@@ -193,7 +193,9 @@ class _QuickAddBarState extends State<QuickAddBar> {
         if (!mounted) return;
       }
 
-      final title = picked?.title ?? asTyped ?? typed;
+      // A matched title uses the official name; one saved as typed gets
+      // tidy capitals ("a bronx tale" → "A Bronx Tale").
+      final title = picked?.title ?? tidyTitleCase(asTyped ?? typed);
       if (matchKey(title) != matchKey(typed)) {
         if (!await _duplicateOk(scope.db, title) || !mounted) return;
       }
@@ -205,6 +207,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
         typedTitle: typed,
         year: picked?.year,
         genre: picked?.genre,
+        extraGenres: picked?.extraGenres ?? const [],
         creator: picked?.creator,
         coverUrl: picked?.coverUrl,
         pages: picked?.pages,

@@ -41,12 +41,16 @@ class SettingsController extends ChangeNotifier {
   static const _kLookups = 'lookups_enabled';
   static const _kMobileData = 'mobile_data';
   static const _kReminders = 'episode_reminders';
+  static const _kUpdates = 'update_checks';
+  static const _kLastUpdateCheck = 'last_update_check';
 
   AppThemeMode _themeMode = AppThemeMode.system;
   bool _offlineMode = false;
   bool _lookupsEnabled = true;
   MobileDataUse _mobileData = MobileDataUse.none;
   bool _episodeReminders = false;
+  bool _updateChecks = true;
+  DateTime? _lastUpdateCheck;
 
   AppThemeMode get themeMode => _themeMode;
 
@@ -62,6 +66,11 @@ class SettingsController extends ChangeNotifier {
   /// "New episode" reminders for followed shows. Off by default.
   bool get episodeReminders => _episodeReminders;
 
+  /// Check GitHub for a newer release about once a day (on Wi-Fi, never in
+  /// Offline mode). On by default; the owner chose in-app updates.
+  bool get updateChecks => _updateChecks;
+  DateTime? get lastUpdateCheck => _lastUpdateCheck;
+
   Future<void> load() async {
     final values = await _db.readSettings();
     _themeMode = AppThemeMode.values.firstWhere(
@@ -71,6 +80,8 @@ class SettingsController extends ChangeNotifier {
     _offlineMode = values[_kOffline] == 'true';
     _lookupsEnabled = values[_kLookups] != 'false';
     _episodeReminders = values[_kReminders] == 'true';
+    _updateChecks = values[_kUpdates] != 'false';
+    _lastUpdateCheck = DateTime.tryParse(values[_kLastUpdateCheck] ?? '');
     _mobileData = MobileDataUse.values.firstWhere(
       (m) => m.name == values[_kMobileData],
       orElse: () => MobileDataUse.none,
@@ -106,5 +117,16 @@ class SettingsController extends ChangeNotifier {
     _episodeReminders = value;
     notifyListeners();
     await _db.writeSetting(_kReminders, value.toString());
+  }
+
+  Future<void> setUpdateChecks(bool value) async {
+    _updateChecks = value;
+    notifyListeners();
+    await _db.writeSetting(_kUpdates, value.toString());
+  }
+
+  Future<void> setLastUpdateCheck(DateTime when) async {
+    _lastUpdateCheck = when;
+    await _db.writeSetting(_kLastUpdateCheck, when.toIso8601String());
   }
 }

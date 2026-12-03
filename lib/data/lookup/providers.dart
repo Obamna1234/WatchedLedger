@@ -103,6 +103,10 @@ class ItunesProvider extends LookupProvider {
           ?str(r, 'primaryGenreName'),
           ...strList(r, 'genres'),
         ]),
+        extraGenres: mapGenres(category, [
+          ?str(r, 'primaryGenreName'),
+          ...strList(r, 'genres'),
+        ]).skip(1).toList(),
         creator: creator,
         coverUrl: _art(r),
         source: 'itunes',
@@ -138,6 +142,7 @@ class TvmazeProvider extends LookupProvider {
         title: title,
         year: yearOf(show['premiered']),
         genre: mapGenre(category, strList(show, 'genres')),
+        extraGenres: mapGenres(category, strList(show, 'genres')).skip(1).toList(),
         coverUrl: safeImageUrl(image?['medium']) ??
             safeImageUrl(image?['original']),
         source: 'tvmaze',
@@ -332,19 +337,25 @@ class WikipediaProvider extends LookupProvider {
     )));
     final extract = str(json, 'extract', maxLength: 600) ?? '';
     var genre = c.genre;
+    var extra = c.extraGenres;
     final category =
         kind == WikiKind.game ? MediaCategory.game : MediaCategory.movie;
     final words = (kind == WikiKind.game ? _gameGenreWords : _genreWords)
         .firstMatch(extract)
         ?.group(1);
     if (words != null) {
-      final mapped = mapGenre(category, [words]);
-      if (curatedGenres(category).contains(mapped)) genre = mapped;
+      final mapped = mapGenres(category, [words]);
+      final curated = curatedGenres(category);
+      if (mapped.isNotEmpty && curated.contains(mapped.first)) {
+        genre = mapped.first;
+        extra = [for (final g in mapped.skip(1)) if (curated.contains(g)) g];
+      }
     }
     return LookupCandidate(
       title: c.title,
       year: c.year,
       genre: genre,
+      extraGenres: extra,
       creator: c.creator,
       coverUrl: c.coverUrl ?? _thumb(asMap(json?['thumbnail'])),
       source: c.source,

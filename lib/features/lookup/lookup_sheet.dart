@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -155,50 +157,71 @@ class _LookupSheetState extends State<_LookupSheet> {
       status = 'From ${result.sourcesTried.last}. Tap the right one.';
     }
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    // Keep clear of the keyboard and of the phone's own navigation bar
+    // (buttons or gesture bar), whichever is taller.
+    final bottom = math.max(MediaQuery.viewInsetsOf(context).bottom,
+        MediaQuery.viewPaddingOf(context).bottom);
+    return LayoutBuilder(builder: (context, box) {
+      // Most of the screen, but never taller than the space the sheet has,
+      // so the buttons at the bottom stay on screen on small phones too.
+      var height = MediaQuery.sizeOf(context).height * 0.8;
+      if (box.maxHeight.isFinite) {
+        height = math.min(height, box.maxHeight - bottom);
+      }
+      return Padding(
+      padding: EdgeInsets.only(bottom: bottom),
       child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.8,
+        height: height,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text('Did you mean…?', style: theme.textTheme.titleLarge),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: TextField(
-                controller: _text,
-                textInputAction: TextInputAction.search,
-                textCapitalization: TextCapitalization.words,
-                inputFormatters: [
-                  LengthLimitingTextInputFormatter(kMaxTitleLength),
-                ],
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _search(),
-                decoration: InputDecoration(
-                  isDense: true,
-                  border: const OutlineInputBorder(),
-                  hintText: 'Title',
-                  suffixIcon: IconButton(
-                    tooltip: 'Search again',
-                    icon: const Icon(Icons.search),
-                    onPressed: _loading ? null : _search,
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text(status, style: theme.textTheme.bodySmall),
-            ),
-            if (_loading) const LinearProgressIndicator(),
+            // The heading and search box scroll with the results, so on a
+            // small screen with large text the buttons below always fit.
             Expanded(
               child: ListView.builder(
-                itemCount: candidates.length,
-                itemBuilder: (context, i) {
-                  final c = candidates[i];
+                itemCount: candidates.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          child: Text('Did you mean…?',
+                            style: theme.textTheme.titleLarge),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: TextField(
+                            controller: _text,
+                            textInputAction: TextInputAction.search,
+                            textCapitalization: TextCapitalization.words,
+                            inputFormatters: [
+                              LengthLimitingTextInputFormatter(kMaxTitleLength),
+                            ],
+                            onChanged: (_) => setState(() {}),
+                            onSubmitted: (_) => _search(),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              border: const OutlineInputBorder(),
+                              hintText: 'Title',
+                              suffixIcon: IconButton(
+                                tooltip: 'Search again',
+                                icon: const Icon(Icons.search),
+                                onPressed: _loading ? null : _search,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                          child: Text(status, style: theme.textTheme.bodySmall),
+                        ),
+                        if (_loading) const LinearProgressIndicator(),
+                      ],
+                    );
+                  }
+                  final c = candidates[index - 1];
                   final details = [
                     if (c.year != null) '${c.year}',
                     if (c.creator != null) c.creator!,
@@ -253,12 +276,16 @@ class _LookupSheetState extends State<_LookupSheet> {
                     typed.isEmpty ? null : () => _saveAsTyped(fillIn: true),
                 icon: const Icon(Icons.tune),
                 label: const Text(
-                    'Not listed? Save and fill in the details yourself'),
+                  'Not listed? Save and fill in the details yourself',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ],
         ),
       ),
     );
+    });
   }
 }

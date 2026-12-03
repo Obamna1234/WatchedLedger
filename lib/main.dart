@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'app.dart';
 import 'core/lock/app_lock.dart';
@@ -9,6 +10,7 @@ import 'core/net/net_client.dart';
 import 'core/net/network_status.dart';
 import 'core/reminders.dart';
 import 'core/settings.dart';
+import 'core/update/app_updater.dart';
 import 'core/theme.dart';
 import 'data/covers/cover_cache.dart';
 import 'data/db/open.dart';
@@ -70,6 +72,7 @@ class _BootAppState extends State<BootApp> {
         // Wi-Fi is always fine; on mobile data the setting decides.
         mayUseConnection: (purpose) =>
             !network.isMetered || settings.mobileData.allows(purpose),
+        hostSpacing: NetClient.politeSpacing,
       );
       final lookup = LookupService(net);
       final covers = await CoverCache.open(net);
@@ -93,6 +96,14 @@ class _BootAppState extends State<BootApp> {
         biometrics: DeviceBiometrics(),
       );
       await lock.load();
+      // In-app updates: about once a day on Wi-Fi, never in Offline mode.
+      final updater = AppUpdater(
+        net: net,
+        settings: settings,
+        downloadsDir: getTemporaryDirectory,
+      );
+      network.addListener(() => unawaited(updater.check()));
+      unawaited(Future<void>.delayed(const Duration(seconds: 8), updater.check));
       services = AppServices(
         db: result.db,
         settings: settings,
@@ -103,6 +114,7 @@ class _BootAppState extends State<BootApp> {
         matcher: matcher,
         lock: lock,
         reminders: reminders,
+        updater: updater,
       );
     }
     if (!mounted) return;

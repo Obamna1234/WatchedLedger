@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show File;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -20,7 +21,9 @@ class NotOnWifiException extends OfflineException {
 
 /// What a request is for, so the mobile data setting can allow lookups
 /// (tiny) while holding back cover images (bigger).
-enum NetPurpose { lookup, image }
+/// What a request is for, so the "Use mobile data" setting can decide.
+/// [update] is downloading a new version of the app (tens of MB).
+enum NetPurpose { lookup, image, update }
 
 /// Thrown when a request is refused before sending (not HTTPS, or a host
 /// that isn't on the allowlist).
@@ -46,15 +49,37 @@ class NetClient {
     required bool Function() isOffline,
     bool Function(NetPurpose purpose)? mayUseConnection,
     http.Client? inner,
+    Map<String, Duration> hostSpacing = const {},
+    Future<void> Function(Duration wait)? sleep,
   })  : _isOffline = isOffline,
         _mayUseConnection = mayUseConnection ?? _always,
-        _inner = inner ?? http.Client();
+        _inner = inner ?? http.Client(),
+        _spacing = hostSpacing,
+        _sleep = sleep ?? Future<void>.delayed;
 
   static bool _always(NetPurpose _) => true;
 
   final bool Function() _isOffline;
   final bool Function(NetPurpose purpose) _mayUseConnection;
   final http.Client _inner;
+  final Map<String, Duration> _spacing;
+  final Future<void> Function(Duration wait) _sleep;
+  final Map<String, DateTime> _nextSlot = {};
+
+  /// The gaps the app keeps between requests to the same free service, so
+  /// looking up many titles at once never hammers it. TVmaze allows about
+  /// 20 requests every 10 seconds.
+  static const Map<String, Duration> politeSpacing = {
+    'api.tvmaze.com': Duration(milliseconds: 550),
+    'en.wikipedia.org': Duration(milliseconds: 100),
+    'www.wikidata.org': Duration(milliseconds: 150),
+    'itunes.apple.com': Duration(milliseconds: 300),
+    'openlibrary.org': Duration(milliseconds: 250),
+    'www.googleapis.com': Duration(milliseconds: 250),
+  };
+
+  /// How often a "too many requests" answer is retried, after a short wait.
+  static const int _busyRetries = 2;
 
   static const Set<String> allowedHosts = {
     'itunes.apple.com',
@@ -75,6 +100,11 @@ class NetClient {
     'open.spotify.com',
     'soundcloud.com',
     'www.reddit.com',
+    // App updates: the newest release of this app on GitHub, and its files.
+    'api.github.com',
+    'github.com',
+    'objects.githubusercontent.com',
+    'release-assets.githubusercontent.com',
   };
 
   /// Image CDNs that the services above redirect cover downloads to.
@@ -119,8 +149,32 @@ class NetClient {
     int maxBytes = maxJsonBytes,
     String accept = 'application/json',
     NetPurpose purpose = NetPurpose.lookup,
-  }) =>
-      _fetch(url, maxBytes, accept, purpose).timeout(timeout);
+  }) async {
+    for (var attempt = 0;; attempt++) {
+      await _waitTurn(url.host.toLowerCase());
+      try {
+        return await _fetch(url, maxBytes, accept, purpose).timeout(timeout);
+      } on _BusyException catch (busy) {
+        // The service asked us to slow down: wait a little and try again.
+        if (attempt >= _busyRetries) {
+          throw http.ClientException('HTTP ${busy.status}', url);
+        }
+        await _sleep(busy.retryAfter);
+      }
+    }
+  }
+
+  /// Keeps [politeSpacing] between requests to the same host.
+  Future<void> _waitTurn(String host) async {
+    final gap = _spacing[host];
+    if (gap == null) return;
+    final now = DateTime.now();
+    final next = _nextSlot[host];
+    final at = next == null || next.isBefore(now) ? now : next;
+    _nextSlot[host] = at.add(gap);
+    final wait = at.difference(now);
+    if (wait > Duration.zero) await _sleep(wait);
+  }
 
   Future<Uint8List> _fetch(
       Uri url, int maxBytes, String accept, NetPurpose purpose) async {
@@ -146,6 +200,13 @@ class NetClient {
         }
         current = current.resolve(location);
         continue;
+      }
+      if (status == 429 || status == 503) {
+        await response.stream.drain<void>();
+        final seconds = int.tryParse(response.headers['retry-after'] ?? '');
+        throw _BusyException(
+            status,
+            Duration(seconds: (seconds ?? 2).clamp(1, 10)));
       }
       if (status != 200) {
         await response.stream.drain<void>();
@@ -217,6 +278,82 @@ class NetClient {
     return builder.takeBytes();
   }
 
+  /// Downloads a large file (a new version of the app) straight to [into],
+  /// with the same rules as every other request: HTTPS only, allowed hosts
+  /// only (re-checked on every redirect), Offline mode and the mobile data
+  /// setting respected. Gives up if nothing arrives for 30 seconds or the
+  /// file is bigger than [maxBytes]. A partial file is deleted.
+  Future<void> download(
+    Uri url,
+    File into, {
+    int maxBytes = 200 * 1024 * 1024,
+    void Function(int received, int? total)? onProgress,
+    bool Function()? cancelled,
+  }) async {
+    var current = url;
+    for (var hop = 0; hop <= _maxRedirects; hop++) {
+      if (_isOffline()) throw const OfflineException();
+      if (!_mayUseConnection(NetPurpose.update)) {
+        throw const NotOnWifiException();
+      }
+      if (!isAllowed(current)) {
+        throw BlockedRequestException('${current.scheme}://${current.host}');
+      }
+      await _waitTurn(current.host.toLowerCase());
+      final request = http.Request('GET', current)
+        ..followRedirects = false
+        ..headers['User-Agent'] = userAgent
+        ..headers['Accept'] = 'application/octet-stream';
+      final response = await _inner.send(request).timeout(timeout);
+      final status = response.statusCode;
+      if (status >= 300 && status < 400) {
+        await response.stream.drain<void>();
+        final location = response.headers['location'];
+        if (location == null) {
+          throw http.ClientException('Redirect without a location', current);
+        }
+        current = current.resolve(location);
+        continue;
+      }
+      if (status != 200) {
+        await response.stream.drain<void>();
+        throw http.ClientException('HTTP $status', current);
+      }
+      final total = response.contentLength;
+      if (total != null && total > maxBytes) {
+        await response.stream.drain<void>();
+        throw http.ClientException('File too large', current);
+      }
+      final sink = into.openWrite();
+      var received = 0;
+      try {
+        await for (final chunk in response.stream
+            .timeout(const Duration(seconds: 30))) {
+          if (cancelled?.call() ?? false) {
+            throw const DownloadCancelled();
+          }
+          received += chunk.length;
+          if (received > maxBytes) {
+            throw http.ClientException('File too large', current);
+          }
+          sink.add(chunk);
+          onProgress?.call(received, total);
+        }
+        await sink.close();
+      } catch (_) {
+        await sink.close().catchError((Object _) {});
+        if (into.existsSync()) into.deleteSync();
+        rethrow;
+      }
+      if (total != null && received != total) {
+        if (into.existsSync()) into.deleteSync();
+        throw http.ClientException('Download was cut short', current);
+      }
+      return;
+    }
+    throw http.ClientException('Too many redirects', url);
+  }
+
   /// Fetches and decodes JSON. Returns `null` for an empty body.
   Future<Object?> getJson(Uri url, {int maxBytes = maxJsonBytes}) async {
     final bytes = await getBytes(url, maxBytes: maxBytes);
@@ -225,4 +362,18 @@ class NetClient {
   }
 
   void close() => _inner.close();
+}
+
+/// A service answered "too many requests" or "busy, try later".
+class _BusyException implements Exception {
+  const _BusyException(this.status, this.retryAfter);
+  final int status;
+  final Duration retryAfter;
+}
+
+/// The person stopped a download.
+class DownloadCancelled implements Exception {
+  const DownloadCancelled();
+  @override
+  String toString() => 'Download stopped';
 }

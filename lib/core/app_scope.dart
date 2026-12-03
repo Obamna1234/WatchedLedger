@@ -9,6 +9,7 @@ import 'net/net_client.dart';
 import 'reminders.dart';
 import 'net/network_status.dart';
 import 'settings.dart';
+import 'update/app_updater.dart';
 
 /// Makes the app's services available to every screen.
 class AppScope extends InheritedWidget {
@@ -23,6 +24,7 @@ class AppScope extends InheritedWidget {
     this.matcher,
     this.lock,
     this.reminders,
+    this.updater,
     this.showPrivate = true,
     required super.child,
   });
@@ -42,6 +44,9 @@ class AppScope extends InheritedWidget {
 
   /// "New episode" reminders (null in tests).
   final ReminderService? reminders;
+
+  /// In-app updates from GitHub releases (null in tests).
+  final AppUpdater? updater;
 
   /// False while private items are hidden (app lock on, not revealed).
   final bool showPrivate;
@@ -65,5 +70,6 @@ class AppScope extends InheritedWidget {
       matcher != oldWidget.matcher ||
       lock != oldWidget.lock ||
       reminders != oldWidget.reminders ||
+      updater != oldWidget.updater ||
       showPrivate != oldWidget.showPrivate;
 }

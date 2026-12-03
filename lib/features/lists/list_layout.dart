@@ -108,7 +108,11 @@ class ListOptions {
       );
 
   bool matches(MediaItem i) {
-    if (genres.isNotEmpty && !genres.contains(i.genre)) return false;
+    if (genres.isNotEmpty &&
+        !genres.contains(i.genre) &&
+        !decodeGenres(i.extraGenres).any(genres.contains)) {
+      return false;
+    }
     if (tags.isNotEmpty) {
       final wanted = {for (final t in tags) t.toLowerCase()};
       if (!itemTags(i).any((t) => wanted.contains(t.toLowerCase()))) {

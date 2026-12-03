@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show Value;
@@ -7,6 +8,7 @@ import '../../core/app_scope.dart';
 import '../../data/db/database.dart';
 import '../../data/models.dart';
 import '../../data/tags.dart';
+import '../match/match_page.dart';
 import '../edit/edit_item_page.dart';
 import '../search/list_search.dart';
 import 'fast_scroll_bar.dart';
@@ -24,7 +26,12 @@ class CategoryPage extends StatefulWidget {
     this.isActive = true,
     this.onSearch,
     this.onImport,
+    this.onSelecting,
   });
+
+  /// Told when selecting several items starts (true) or ends (false), so the
+  /// home screen can hide the Add button that would cover the selection bar.
+  final ValueChanged<bool>? onSelecting;
 
   /// Opens search (the "Search this list" box).
   final VoidCallback? onSearch;
@@ -90,6 +97,10 @@ class _CategoryPageState extends State<CategoryPage>
 
   @override
   void dispose() {
+    if (_reportedSelecting) {
+      final tell = widget.onSelecting;
+      WidgetsBinding.instance.addPostFrameCallback((_) => tell?.call(false));
+    }
     widget.status.removeListener(_onStatusChanged);
     _scroll.dispose();
     super.dispose();
@@ -150,6 +161,17 @@ class _CategoryPageState extends State<CategoryPage>
   // ---------------------------------------------------- select several
 
   final Set<int> _selected = {};
+  bool _reportedSelecting = false;
+
+  /// Tells the home screen whether a selection is showing (after this frame).
+  void _reportSelecting() {
+    final now = _selected.isNotEmpty;
+    if (now == _reportedSelecting) return;
+    _reportedSelecting = now;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.onSelecting?.call(now);
+    });
+  }
   List<MediaItem> _shown = const [];
 
   void _toggleSelected(int id) => setState(() {
@@ -250,6 +272,14 @@ class _CategoryPageState extends State<CategoryPage>
     _doneSelecting('Added ${items.length} to "${cleanTag(folder)}"', items);
   }
 
+  /// Looks titles up again: the selected ones, or (null) every title that
+  /// still needs a match.
+  Future<void> _openMatch(List<int>? ids) async {
+    if (ids != null) setState(_selected.clear);
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => MatchPage(itemIds: ids)));
+  }
+
   Widget _selectionBar(BuildContext context) {
     final n = _selected.length;
     final other = widget.category.labelFor(
@@ -270,12 +300,6 @@ class _CategoryPageState extends State<CategoryPage>
               ),
               Expanded(child: Text('$n selected')),
               IconButton(
-                tooltip: 'Select all',
-                icon: const Icon(Icons.select_all),
-                onPressed: () => setState(
-                    () => _selected.addAll([for (final i in _shown) i.id])),
-              ),
-              IconButton(
                 tooltip: 'Move to $other',
                 icon: Icon(_status == ListStatus.todo
                     ? Icons.check_circle_outline
@@ -288,14 +312,47 @@ class _CategoryPageState extends State<CategoryPage>
                 onPressed: _bulkFolder,
               ),
               IconButton(
-                tooltip: 'Change category',
-                icon: const Icon(Icons.drive_file_move_outline),
-                onPressed: _bulkCategory,
-              ),
-              IconButton(
                 tooltip: 'Delete',
                 icon: const Icon(Icons.delete_outline),
                 onPressed: _bulkDelete,
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'More actions',
+                onSelected: (v) {
+                  switch (v) {
+                    case 'all':
+                      setState(() =>
+                          _selected.addAll([for (final i in _shown) i.id]));
+                    case 'lookup':
+                      unawaited(_openMatch(_selected.toList()));
+                    default:
+                      unawaited(_bulkCategory());
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'all',
+                    child: ListTile(
+                      leading: Icon(Icons.select_all),
+                      title: Text('Select all'),
+                    ),
+                  ),
+                  if (widget.category != MediaCategory.video)
+                    const PopupMenuItem(
+                      value: 'lookup',
+                      child: ListTile(
+                        leading: Icon(Icons.travel_explore),
+                        title: Text('Look up details'),
+                      ),
+                    ),
+                  const PopupMenuItem(
+                    value: 'category',
+                    child: ListTile(
+                      leading: Icon(Icons.drive_file_move_outline),
+                      title: Text('Change category'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -345,7 +402,9 @@ class _CategoryPageState extends State<CategoryPage>
       options: _options,
       category: widget.category,
       status: _status,
-      genresInList: {for (final i in items) i.genre},
+      genresInList: {
+        for (final i in items) ...[i.genre, ...decodeGenres(i.extraGenres)],
+      },
       tagsInList: {
         for (final i in items) ...itemTags(i),
       },
@@ -404,6 +463,7 @@ class _CategoryPageState extends State<CategoryPage>
 
   @override
   Widget build(BuildContext context) {
+    _reportSelecting();
     super.build(context);
     final theme = Theme.of(context);
     final search = SearchScope.maybeOf(context);
@@ -589,6 +649,11 @@ class _CategoryPageState extends State<CategoryPage>
                                         label: h.label,
                                         count: h.count,
                                         theme: theme,
+                                        onMatch: h.label == kUncategorised &&
+                                                widget.category !=
+                                                    MediaCategory.video
+                                            ? () => _openMatch(null)
+                                            : null,
                                       ),
                                     final ItemRow r => ItemTile(
                                         key: ValueKey(r.item.id),
@@ -711,11 +776,15 @@ class _GenreHeader extends StatelessWidget {
     required this.label,
     required this.count,
     required this.theme,
+    this.onMatch,
   });
 
   final String label;
   final int count;
   final ThemeData theme;
+
+  /// "Uncategorised" only: look these titles up again.
+  final VoidCallback? onMatch;
 
   @override
   Widget build(BuildContext context) {
@@ -743,6 +812,23 @@ class _GenreHeader extends StatelessWidget {
                   ),
                 ),
               ),
+              if (onMatch != null)
+                InkWell(
+                  onTap: onMatch,
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    child: Text(
+                      'Match them',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: scheme.onSecondaryContainer,
+                        decoration: TextDecoration.underline,
+                        decorationColor: scheme.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                ),
               Text(
                 '$count',
                 style: theme.textTheme.labelLarge

@@ -127,8 +127,17 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
   - betas are never treated as the last release;
   - the demo video's speed setting only accepts a number.
 
+- **Stage 11, your requests of 3 December:**
+  - **Faster imports:** 4 titles are looked up at once, with a polite gap per service, so 870 titles take minutes instead of half an hour.
+  - **Match uncategorised titles** (More, "Match them" on the Uncategorised group, or select several → ⋮ → Look up details): clear matches are filed with the official title and genre; the rest are listed so you can pick the right one, save it as it is, or tidy its capitals.
+  - **Tidy capitals:** a title saved as typed in all lowercase or ALL CAPS becomes Title Case ("a bronx tale" → "A Bronx Tale"). Titles with deliberate capitals ("iCarly") are left alone.
+  - **Smarter search:** extra words like "tv series", "foxtel", "netflix" or "season 2" are dropped if the full text finds nothing; the official title is saved.
+  - **Better genres:** movies and series take their main genre in the source's order (Peacemaker → Action), never plain Drama over something more specific, and keep the others ("Also: Comedy, Science Fiction") for filters.
+  - **Selecting several:** the Add button hides so it can't cover the bar; less-used actions moved to a ⋮ menu.
+  - **Every phone:** sheets and bottom buttons stay above the phone's navigation bar (buttons or gestures); tests draw the screens on four phone sizes with large text.
+  - **In-app updates (Android):** about once a day on Wi-Fi the app asks GitHub for the newest version and shows "WatchedLedger X is ready". **Update** downloads it, checks the checksum and that it's signed with your key, and Android asks you to install it. More → App updates has Check now and an off switch. On iPhone it shows the release for AltStore/SideStore.
+
 ## Next
-- Nothing planned. Ideas for later, only if you want them: QR pairing for sync, iPhone widget and share sheet, more lookup sources.
 - Ideas for later, only if you want them: QR pairing for sync, iPhone widget and share sheet (needs a paid Apple account to be practical), more lookup sources.
 
 ## Waiting on me (owner)
@@ -148,6 +157,8 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
 - [ ] Optional: tell Claude which iPhone and iOS version you have, and whether you use a Mac or a Windows PC, so the README can lead with the right sideloading tool.
 
 ## Decisions made
+- **2026-12-03 In-app updates** (owner chose "check, then download"): a daily GitHub check on Wi-Fi (switchable off, never in Offline mode) and a download only when you tap Update. New Android permission `REQUEST_INSTALL_PACKAGES`, only to hand the checked file to Android's installer. Listed on the privacy page and in PRIVACY.md.
+- **2026-12-03 Genres:** movies and series follow the lookup source's order for the main genre, and keep the rest as extra genres (the existing `extra_genres` column, so no database change).
 - **2026-12-03 Signing key only for main and releases** (owner's security fix). Before this, every branch build received the 4 signing secrets (`secrets: inherit` in ci.yml). Now:
   - only builds of `main` and `v*` tags can use the key;
   - it lives in the protected `release` environment;

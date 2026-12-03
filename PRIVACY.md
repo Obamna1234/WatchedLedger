@@ -12,15 +12,17 @@ WatchedLedger is built so that your library is nobody's business but yours.
 
 ## What leaves the device
 
-Only these things are ever sent. Each is sent only while **"Look up titles automatically"** is on and **Offline mode** is off:
+Only these things are ever sent, and nothing at all while **Offline mode** is on. Lookups are also only sent while **"Look up titles automatically"** is on:
 
 | What is sent | To whom | When |
 |---|---|---|
-| The title text you typed | **Movies:** Wikipedia (Wikimedia Foundation), then iTunes. **Series:** TVmaze, then iTunes if TVmaze finds nothing. **Books:** Open Library (Internet Archive), then Google Books.  **Games:** Wikipedia. **Audiobooks:** iTunes, then Open Library. **Podcasts:** iTunes; Wikipedia only if the name looks misspelled. | When you add a title, import a list (one title at a time), or tap **Look up details** on the Edit screen |
+| The title text you typed | **Movies:** Wikipedia (Wikimedia Foundation), then iTunes. **Series:** TVmaze, then iTunes if TVmaze finds nothing. **Books:** Open Library (Internet Archive), then Google Books.  **Games:** Wikipedia. **Audiobooks:** iTunes, then Open Library. **Podcasts:** iTunes; Wikipedia only if the name looks misspelled. | When you add a title, import a list (a few titles at a time, spaced out so no service is overloaded), tap **Look up details**, or use **Match uncategorised titles**. If nothing is found, the app may try again without extra words such as "tv series" or "netflix", or with the last word or two left off |
 | A person's name (director, author or host) | **Movies:** Wikipedia. **Series:** TVmaze. **Books:** Open Library. **Audiobooks and podcasts:** iTunes. | Only when you tap **More by…** on the Edit screen |
 | The TVmaze number of a show | TVmaze | When you open a show's **Episodes** screen, and, only if **New episode reminders** is on, about once a day for the shows you **follow** |
 | A link you paste or share into the app | The site it points to, at its public oEmbed address: YouTube, Vimeo, TikTok, Dailymotion, Spotify, SoundCloud or Reddit. Facebook, Instagram and other sites are **not** contacted. | When you add a link, to get its title and thumbnail |
 | The title you type (last resort) | Wikidata (Wikimedia Foundation) | Only when the main services find nothing |
+| A request asking "what is the newest version of WatchedLedger?" | GitHub (`api.github.com`), where the app's releases are published | About once a day, on Wi-Fi, when **Check for updates automatically** is on (More → App updates), or when you tap **Check now**. Never in Offline mode. Nothing about you or your lists is included. |
+| A download of the new version | GitHub (`github.com`, which redirects to `objects.githubusercontent.com` or `release-assets.githubusercontent.com`) | Only when you tap **Update**. Wi-Fi only unless you allow everything on mobile data. The file is checked against the release's `SHA256SUMS.txt` and its signing key before Android's installer asks you to confirm. |
 | A request for a cover image | Those services' image servers (`*.mzstatic.com`, `static.tvmaze.com`, `covers.openlibrary.org` → `*.archive.org`, `books.google.com`, `upload.wikimedia.org`) | The first time a cover is shown. After that it is cached on the device. |
 
 **Mobile data:** by default nothing is fetched on mobile data (**More → Use mobile data → Wi-Fi only**). Titles added on mobile data are saved as typed and looked up automatically once the phone is back on Wi-Fi. You can allow lookups only, or everything, on mobile data.
@@ -78,6 +80,7 @@ Backups are encrypted files that you create yourself and save wherever you choos
 | Android | `ACCESS_NETWORK_STATE` | To tell Wi-Fi from mobile data for the "Use mobile data" setting. It only reads the connection type; no prompt. |
 | Android | `POST_NOTIFICATIONS` | Only for "new episode" reminders, asked when you switch them on. |
 | Android | `RECEIVE_BOOT_COMPLETED` | Puts reminders back after the phone restarts. |
+| Android | `REQUEST_INSTALL_PACKAGES` | Only for in-app updates: lets WatchedLedger hand a new version it downloaded (and checked) to Android's installer. Android asks you once to allow it, and asks you to confirm every install. |
 | Android | `USE_BIOMETRIC` | Only used if you turn on fingerprint unlock for the app lock. The fingerprint never reaches the app; Android just says yes or no. |
 | iOS | Local Network | Asked the first time you sync with another phone. |
 | iOS | Notifications | Asked only when you switch on "new episode" reminders. |

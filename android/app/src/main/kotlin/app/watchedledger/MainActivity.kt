@@ -70,6 +70,35 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
 
+        // In-app updates: check the downloaded APK's signature, then hand it
+        // to Android's installer (which asks the person to confirm).
+        MethodChannel(messenger, "watchedledger/update").setMethodCallHandler { call, result ->
+            val args = call.arguments as? Map<*, *>
+            val path = args?.get("path") as? String
+            when (call.method) {
+                "checkSignature" -> {
+                    val cert = args?.get("cert") as? String
+                    if (path == null || cert == null) {
+                        result.success("unreadable")
+                    } else {
+                        result.success(
+                            try { AppUpdater.checkSignature(this, path, cert) } catch (e: Exception) { "unreadable" }
+                        )
+                    }
+                }
+                "install" -> {
+                    if (path == null) {
+                        result.success("unreadable")
+                    } else {
+                        result.success(
+                            try { AppUpdater.install(this, path) } catch (e: Exception) { "unreadable" }
+                        )
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         widgetChannel = MethodChannel(messenger, "watchedledger/widget").apply {
             setMethodCallHandler(widgetHandler())
         }

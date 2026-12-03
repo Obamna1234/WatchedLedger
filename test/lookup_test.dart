@@ -5,11 +5,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:watchedledger/core/net/net_client.dart';
 import 'package:watchedledger/data/covers/cover_cache.dart';
+import 'package:watchedledger/data/lookup/batch.dart';
 import 'package:watchedledger/data/lookup/candidate.dart';
 import 'package:watchedledger/data/lookup/genre_map.dart';
 import 'package:watchedledger/data/lookup/lookup_service.dart';
 import 'package:watchedledger/data/lookup/providers.dart';
 import 'package:watchedledger/data/models.dart';
+import 'package:watchedledger/data/tags.dart';
 
 http.Response jsonResponse(Object body, {int status = 200}) =>
     http.Response.bytes(utf8.encode(jsonEncode(body)), status,
@@ -31,6 +33,48 @@ void main() {
         throwsA(isA<OfflineException>()),
       );
       expect(calls, 0);
+    });
+
+    test('keeps a polite gap between requests to the same service', () async {
+      final waits = <Duration>[];
+      final net = NetClient(
+        isOffline: () => false,
+        inner: MockClient((_) async => jsonResponse([])),
+        hostSpacing: const {'api.tvmaze.com': Duration(milliseconds: 550)},
+        sleep: (d) async => waits.add(d),
+      );
+      for (var i = 0; i < 3; i++) {
+        await net.getJson(Uri.https('api.tvmaze.com', '/search/shows'));
+      }
+      await net.getJson(Uri.https('en.wikipedia.org', '/x')); // no gap set
+      expect(waits, hasLength(2));
+      expect(waits[0].inMilliseconds, inInclusiveRange(400, 550));
+      expect(waits[1].inMilliseconds, inInclusiveRange(950, 1100));
+    });
+
+    test('"too many requests" waits and tries again, then gives up', () async {
+      var calls = 0;
+      final waits = <Duration>[];
+      final net = NetClient(
+        isOffline: () => false,
+        inner: MockClient((_) async {
+          calls++;
+          return calls == 1
+              ? http.Response('', 429, headers: {'retry-after': '3'})
+              : jsonResponse({'ok': true});
+        }),
+        sleep: (d) async => waits.add(d),
+      );
+      expect(await net.getJson(Uri.https('api.tvmaze.com', '/x')), {'ok': true});
+      expect(waits, [const Duration(seconds: 3)]);
+
+      final busy = NetClient(
+        isOffline: () => false,
+        inner: MockClient((_) async => http.Response('', 503)),
+        sleep: (_) async {},
+      );
+      await expectLater(busy.getJson(Uri.https('api.tvmaze.com', '/x')),
+          throwsA(isA<http.ClientException>()));
     });
 
     test('only HTTPS to allowed hosts', () {
@@ -149,7 +193,10 @@ void main() {
       final r = await TvmazeProvider(net).search('severance', MediaCategory.series);
       expect(r, hasLength(1));
       expect(r.single.year, 2022);
-      expect(r.single.genre, 'Science Fiction');
+      // TVmaze's order decides the main genre (Drama never wins over
+      // something more specific); the others are kept for filters.
+      expect(r.single.genre, 'Mystery');
+      expect(r.single.extraGenres, ['Science Fiction', 'Drama']);
       expect(r.single.coverUrl, 'https://static.tvmaze.com/uploads/m.jpg');
       expect(r.single.sourceId, '44933');
     });
@@ -284,6 +331,33 @@ void main() {
       expect(mapGenre(MediaCategory.series, ['Reality']), 'Reality');
     });
 
+    test("movies and series follow the source's order (owner's Peacemaker example)",
+        () {
+      // TVmaze: Peacemaker is "Action, Comedy, Science-Fiction".
+      expect(
+          mapGenres(MediaCategory.series, ['Action', 'Comedy', 'Science-Fiction']),
+          ['Action', 'Comedy', 'Science Fiction']);
+      // A broad "Drama" never wins over something more specific.
+      expect(mapGenre(MediaCategory.series, ['Drama', 'Science-Fiction', 'Thriller']),
+          'Science Fiction');
+      expect(mapGenre(MediaCategory.series, ['Drama', 'Crime', 'Thriller']),
+          'Crime');
+      expect(mapGenre(MediaCategory.series, ['Drama']), 'Drama');
+      // Animation and documentaries are what the thing is, so they win.
+      expect(mapGenre(MediaCategory.series, ['Action', 'Anime']), 'Animation');
+      // Wikipedia's "2022 American superhero black comedy" → Action, Comedy.
+      expect(mapGenres(MediaCategory.movie, ['American superhero black comedy']),
+          ['Action', 'Comedy']);
+    });
+
+    test('extra genres are stored as a small list', () {
+      expect(encodeGenres(const []), isNull);
+      expect(decodeGenres(encodeGenres(['Comedy', 'Science Fiction'])),
+          ['Comedy', 'Science Fiction']);
+      expect(decodeGenres('not json'), isEmpty);
+      expect(decodeGenres(null), isEmpty);
+    });
+
     test('podcasts keep Apple categories', () {
       expect(mapGenre(MediaCategory.podcast, ['True Crime', 'Podcasts']),
           'True Crime');
@@ -382,6 +456,56 @@ void main() {
       expect(hosts, ['en.wikipedia.org', 'itunes.apple.com', 'www.wikidata.org']);
     });
 
+    test("extra words don't stop a match (owner's Peacemaker example)",
+        () async {
+      final asked = <String>[];
+      final net = client((req) async {
+        if (req.url.host == 'api.tvmaze.com') {
+          final q = req.url.queryParameters['q']!;
+          asked.add(q);
+          if (q.toLowerCase() == 'peacemaker') {
+            return jsonResponse([
+              {
+                'show': {
+                  'id': 1,
+                  'name': 'Peacemaker',
+                  'premiered': '2022-01-13',
+                  'genres': ['Action', 'Comedy', 'Science-Fiction'],
+                },
+              },
+            ]);
+          }
+          return jsonResponse([]);
+        }
+        return jsonResponse({'results': [], 'search': []});
+      });
+      final r = await LookupService(net)
+          .search('peacemaker tv series foxtel', MediaCategory.series);
+      expect(asked.first, 'peacemaker tv series foxtel');
+      expect(asked, contains('peacemaker'));
+      expect(r.candidates.single.title, 'Peacemaker',
+          reason: 'the official title is used, not what was typed');
+      expect(r.candidates.single.genre, 'Action');
+      expect(r.candidates.single.extraGenres, ['Comedy', 'Science Fiction']);
+      // Only one Peacemaker, so it can be filed without asking.
+      expect(
+          LookupService.confidentMatch(
+              'peacemaker tv series foxtel', r.candidates)?.title,
+          'Peacemaker');
+    });
+
+    test('which shorter searches are tried', () {
+      expect(LookupService.fallbackQueries('peacemaker tv series foxtel'),
+          ['peacemaker']);
+      expect(LookupService.fallbackQueries('Breaking Bad season 2 netflix'),
+          ['Breaking Bad']);
+      expect(ParsedQuery.withoutExtras('The Office (US) tv show'),
+          'The Office (US)');
+      expect(ParsedQuery.withoutExtras('Heat'), isNull);
+      expect(LookupService.fallbackQueries('one two three four'),
+          ['one two three', 'one two']);
+    });
+
     test('names the sources that did not answer', () async {
       final net = client((req) async {
         if (req.url.host == 'itunes.apple.com') {
@@ -428,6 +552,34 @@ void main() {
           await LookupService(net).search('Hardcore Histroy', MediaCategory.podcast);
       expect(terms, ['Hardcore Histroy', 'Hardcore History']);
       expect(r.candidates.first.title, "Dan Carlin's Hardcore History");
+    });
+  });
+
+  group('looking up many titles at once', () {
+    test('never more than the set number at a time, every item done',
+        () async {
+      var running = 0, most = 0;
+      final done = <int>[];
+      await runInParallel<int>(List.generate(20, (i) => i), workers: 4,
+          (i) async {
+        running++;
+        most = most > running ? most : running;
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+        done.add(i);
+        running--;
+      });
+      expect(most, 4);
+      expect(done.toSet(), Set.of(List.generate(20, (i) => i)));
+    });
+
+    test('stops handing out titles when asked', () async {
+      final done = <int>[];
+      await runInParallel<int>(List.generate(50, (i) => i), workers: 2,
+          stop: () => done.length >= 5, (i) async {
+        await Future<void>.delayed(Duration.zero);
+        done.add(i);
+      });
+      expect(done.length, lessThan(8));
     });
   });
 }

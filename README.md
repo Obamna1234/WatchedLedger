@@ -43,7 +43,7 @@ Every release is on the [Releases page](../../releases). New versions appear the
 
 1. Open the latest release on your phone and tap the `.apk` file.
 2. The first time, Android asks you to allow installs from your browser or file manager ("Install unknown apps"). Allow it for that one app, then install.
-3. **To update:** install the newer `.apk` over the top. Your data is kept.
+3. **To update:** the app checks for a new version about once a day on Wi-Fi and shows **"WatchedLedger X is ready"**. Tap **Update**: it downloads the new version, checks it, and Android asks you to install it (the first time, allow WatchedLedger to install apps). You can also check in **More → App updates**, or install the newer `.apk` from GitHub over the top yourself. Your data is kept either way.
    - This works because every release is signed with the same key.
    - Android refuses an update signed with a different key, which is why the signing key must never be lost (see [Signing key](#android-signing-key)).
 

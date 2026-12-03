@@ -37,4 +37,28 @@ void main() {
       expect(sortKey('A'), 'a');
     });
   });
+
+  group('tidyTitleCase (titles saved as typed)', () {
+    test("owner's example: all lowercase becomes Title Case", () {
+      expect(tidyTitleCase('a bronx tale'), 'A Bronx Tale');
+      expect(tidyTitleCase('the lord of the rings'), 'The Lord of the Rings');
+      expect(tidyTitleCase("schindler's list"), "Schindler's List");
+      expect(tidyTitleCase('spider-man'), 'Spider-Man');
+      expect(tidyTitleCase('rocky ii'), 'Rocky II');
+      expect(tidyTitleCase('alien: the director cut'), 'Alien: The Director Cut');
+      expect(tidyTitleCase('what we do in the shadows'),
+          'What We Do in the Shadows');
+    });
+
+    test('ALL CAPS is tidied too', () {
+      expect(tidyTitleCase('TOP GUN MAVERICK'), 'Top Gun Maverick');
+    });
+
+    test('deliberate capitals and numbers are left alone', () {
+      expect(tidyTitleCase('iCarly'), 'iCarly');
+      expect(tidyTitleCase('The Bear'), 'The Bear');
+      expect(tidyTitleCase('1917'), '1917');
+      expect(tidyTitleCase('  amélie  '), 'Amélie');
+    });
+  });
 }
