@@ -1,0 +1,85 @@
+--------- beginning of main
+         1796265793.870  6509  6578 I flutter : The Dart VM service is listening on http://127.0.0.1:42995/zGQE6q4m0Uo=/
+         1796265793.915  6509  6570 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+         1796265797.931  6509  6509 I flutter : 00:00 +0: demo
+         1796265800.583  6509  6509 I flutter : MARK|~tap 610 1341
+         1796265802.717  6509  6509 I flutter : MARK|~tap 650 1383
+         1796265802.872  6509  6509 I flutter : MARK|~wait
+         1796265803.064  6509  6509 I flutter : MARK|~go
+         1796265804.497  6509  6509 I flutter : MARK|~tap 360 571
+         1796265806.683  6509  6509 I flutter : MARK|~tap 610 1341
+         1796265808.750  6509  6509 I flutter : MARK|~tap 650 1383
+         1796265808.871  6509  6509 I flutter : MARK|~wait
+         1796265809.114  6509  6509 I flutter : MARK|~go
+         1796265810.567  6509  6509 I flutter : MARK|~tap 360 571
+         1796265812.836  6509  6509 I flutter : MARK|~tap 610 1341
+         1796265815.350  6509  6509 I flutter : MARK|~tap 650 1383
+         1796265815.519  6509  6509 I flutter : MARK|~wait
+         1796265815.693  6509  6509 I flutter : MARK|~go
+         1796265817.965  6509  6509 I flutter : MARK|start
+         1796265820.494  6509  6509 I flutter : MARK|Tap Add and type a title. It is looked up for you.
+         1796265820.699  6509  6509 I flutter : MARK|~tap 610 1341
+         1796265823.516  6509  6509 I flutter : MARK|~tap 650 1383
+         1796265823.664  6509  6509 I flutter : MARK|~wait
+         1796265823.858  6509  6509 I flutter : MARK|~go
+         1796265825.299  6509  6509 I flutter : MARK|Typo? "Did you mean...?" fixes it.
+         1796265825.619  6509  6509 I flutter : MARK|~tap 610 1341
+         1796265828.933  6509  6509 I flutter : MARK|~tap 650 1383
+         1796265829.106  6509  6509 I flutter : MARK|~wait
+         1796265829.342  6509  6509 I flutter : MARK|~go
+         1796265830.835  6509  6509 I flutter : MARK|~tap 409 553
+         1796265832.849  6509  6509 I flutter : MARK|Tap the name at the top to switch lists. New: Games.
+         1796265832.850  6509  6509 I flutter : MARK|~tap 218 91
+         1796265833.620  6509  6509 I flutter : MARK|~tap 395 1352
+         1796265834.635  6509  6509 I flutter : MARK|~tap 610 1341
+         1796265837.233  6509  6509 I flutter : MARK|~tap 650 1383
+         1796265837.384  6509  6509 I flutter : MARK|~wait
+         1796265837.793  6509  6509 I flutter : MARK|~go
+         1796265839.265  6509  6509 I flutter : MARK|Paste a YouTube or social link. It fills itself in.
+         1796265839.266  6509  6509 I flutter : MARK|~tap 213 91
+         1796265840.009  6509  6509 I flutter : MARK|~tap 395 1478
+         1796265841.117  6509  6509 I flutter : MARK|~tap 610 1341
+         1796265849.337  6509  6509 I flutter : MARK|~tap 650 1383
+         1796265849.469  6509  6509 I flutter : MARK|~wait
+         1796265849.701  6509  6509 I flutter : MARK|~go
+         1796265851.149  6509  6509 I flutter : MARK|Tick a whole season or single episodes.
+         1796265851.150  6509  6509 I flutter : MARK|~tap 212 91
+         1796265851.936  6509  6509 I flutter : MARK|~tap 395 848
+         1796265852.962  6509  6509 I flutter : MARK|~tap 610 1341
+         1796265855.616  6509  6509 I flutter : MARK|~tap 650 1383
+         1796265855.782  6509  6509 I flutter : MARK|~wait
+         1796265856.570  6509  6509 I flutter : MARK|~go
+         1796265858.125  6509  6509 I flutter : MARK|~tap 409 553
+         1796265860.401  6509  6509 I flutter : MARK|~tap 353 466
+         1796265862.917  6509  6509 I flutter : MARK|~tap 376 1299
+         1796265863.609  6509  6509 I flutter : MARK|~tap 611 448
+         1796265865.035  6509  6509 I flutter : MARK|~tap 49 91
+         1796265865.754  6509  6509 I flutter : MARK|~tap 664 91
+         1796265872.369  6509  6509 I flutter : MARK|Swipe right to tick it off. Undo is always there.
+         1796265872.369  6509  6509 I flutter : MARK|~tap 202 91
+         1796265873.122  6509  6509 I flutter : MARK|~tap 395 722
+         1796265874.201  6509  6509 I flutter : MARK|~swipe 353 599
+         1796265876.502  6509  6509 I flutter : MARK|~tap 530 196
+         1796265877.871  6509  6509 I flutter : MARK|Tap it to rate it and say where you watched it.
+         1796265878.193  6509  6509 I flutter : MARK|~tap 353 466
+         1796265879.145  6509  6509 I flutter : MARK|~tap 406 1232
+         1796265880.090  6509  6509 I flutter : MARK|~tap 94 642
+         1796265881.052  6509  6509 I flutter : MARK|~tap 664 91
+         1796265888.589  6509  6509 I flutter : MARK|Folders: group anything and share it. No app needed.
+         1796265888.598  6509  6509 I flutter : MARK|~tap 216 1520
+         1796265889.850  6509  6509 I flutter : MARK|~tap 597 1341
+         1796265892.749  6509  6509 I flutter : MARK|~tap 495 930
+         1796265893.688  6509  6509 I flutter : MARK|~tap 360 543
+         1796265894.099  6509  6509 I flutter : MARK|~tap 360 291
+         1796265894.854  6509  6509 I flutter : MARK|~tap 664 91
+         1796265896.503  6509  6509 I flutter : MARK|~tap 49 91
+         1796265897.508  6509  6509 I flutter : MARK|Can't decide? Pick chooses from your list.
+         1796265897.516  6509  6509 I flutter : MARK|~tap 360 1520
+         1796265898.418  6509  6509 I flutter : MARK|~tap 376 651
+         1796265900.472  6509  6509 I flutter : MARK|More: import, backups, reminders and themes.
+         1796265900.474  6509  6509 I flutter : MARK|~tap 648 1520
+         1796265902.520  6509  6509 I flutter : MARK|~tap 360 180
+         1796265903.825  6509  6509 I flutter : MARK|~tap 72 1520
+         1796265905.767  6509  6509 I flutter : MARK|end
+         1796265907.287  6509  6509 I flutter : 01:49 +1: (tearDownAll)
+         1796265907.289  6509  6509 I flutter : 01:49 +2: All tests passed!
