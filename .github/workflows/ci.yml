@@ -36,4 +36,3 @@ jobs:
     with:
       release: false
       signed: true
-    secrets: inherit # TEMPORARY: until the 4 repository secrets are deleted (signing then comes only from the "release" environment)
