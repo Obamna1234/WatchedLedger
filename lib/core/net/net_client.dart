@@ -104,8 +104,13 @@ class NetClient {
     'open.spotify.com',
     'soundcloud.com',
     'www.reddit.com',
-    'publish.twitter.com', // X posts: text and author (oEmbed)
-    // Pasted links without a keyless oEmbed: the page's preview tags.
+    // X's oEmbed and the Facebook / Instagram / BitChute pages: [pageHosts].
+  };
+
+  /// Web pages read for a link's preview, and X's oEmbed. Never accepted
+  /// as a picture address (see `safeImageUrl`).
+  static const Set<String> pageHosts = {
+    'publish.twitter.com',
     'facebook.com',
     'www.facebook.com',
     'm.facebook.com',
@@ -183,6 +188,7 @@ class NetClient {
     final host = url.host.toLowerCase();
     if (purpose == NetPurpose.update) return updateHosts.contains(host);
     return allowedHosts.contains(host) ||
+        pageHosts.contains(host) ||
         allowedHostSuffixes.any(host.endsWith);
   }
 

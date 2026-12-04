@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/app_scope.dart';
 import '../../data/lookup/match_queue.dart';
 import 'match_page.dart';
 
@@ -23,7 +24,9 @@ class MatchBanner extends StatelessWidget {
     final running = queue.running;
     final total = queue.total;
     final done = queue.done;
-    final need = queue.needYou.length;
+    // Private titles aren't counted while private items are hidden.
+    final scope = AppScope.of(context);
+    final need = queue.needYou.where((p) => scope.isVisible(p.item)).length;
     final String text;
     if (running) {
       text = total == 0

@@ -80,10 +80,21 @@ class BackgroundMatcher {
   /// Links saved as "Link from facebook.com" (offline, or the site said
   /// no): try again for a title and picture, every few days at most.
   Future<void> _previewLinks(DateTime now) async {
-    if (!settings.lookupsEnabled || !net.mayUse(NetPurpose.lookup)) return;
+    // A web page can be big: Wi-Fi, or mobile data only for "everything".
+    bool allowed() =>
+        settings.lookupsEnabled &&
+        !settings.offlineMode &&
+        net.mayUse(NetPurpose.image);
+    if (!allowed()) return;
     final links = LinkLookup(net);
-    for (final item in await db.linksToPreview(now.subtract(retryAfter))) {
-      if (!net.mayUse(NetPurpose.lookup)) return;
+    // Only links added in the last month, so a site that always says no
+    // isn't asked forever.
+    final pending = await db.linksToPreview(now.subtract(retryAfter),
+        addedSince: now.subtract(const Duration(days: 30)));
+    for (final item in pending) {
+      if (!allowed()) return;
+      // Exactly the placeholder the app wrote, never a title you typed.
+      if (!_placeholder.hasMatch(item.title)) continue;
       final link = Uri.tryParse(item.link ?? '');
       if (link == null) continue;
       await db.markLookupAttempt(item.id, now);
@@ -107,6 +118,8 @@ class BackgroundMatcher {
       ));
     }
   }
+
+  static final RegExp _placeholder = RegExp(r'^Link from [a-z0-9.-]+$');
 
   Future<void> _downloadCovers() async {
     if (!net.mayUse(NetPurpose.image)) return;

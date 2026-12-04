@@ -380,7 +380,10 @@ class _HomePageState extends State<HomePage> {
       listenable: queue,
       child: body,
       builder: (context, child) {
-        final show = queue.hasNews;
+        final scope = AppScope.of(context);
+        // Nothing to show if only hidden private titles are waiting.
+        final show = queue.running ||
+            queue.needYou.any((p) => scope.isVisible(p.item));
         return Column(
           children: [
             if (show)

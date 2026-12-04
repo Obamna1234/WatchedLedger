@@ -33,9 +33,37 @@ class LinkLookup {
     return h == domain || h.endsWith('.$domain');
   }
 
+  /// Share-tracking parameters that say who shared a link with whom; never
+  /// passed on. (YouTube's "t" is a start time and stays, except on X where
+  /// "s" and "t" identify the sharer.)
+  static const Set<String> _tracking = {
+    'si', 'fbclid', 'gclid', 'igsh', 'igshid', 'mibextid', 'feature', 'pp',
+    'ref', 'ref_src', 'ref_url', 'share_id', 'utm_source', 'utm_medium',
+    'utm_campaign', 'utm_term', 'utm_content', 'is_from_webapp', 'sender_device',
+  };
+
+  /// [link] without share-tracking parameters or a fragment.
+  static Uri withoutTracking(Uri link) {
+    final onX = _on(link, 'x.com') || _on(link, 'twitter.com');
+    final keep = <String, String>{
+      for (final MapEntry(:key, :value) in link.queryParameters.entries)
+        if (!_tracking.contains(key.toLowerCase()) &&
+            !key.toLowerCase().startsWith('utm_') &&
+            !(onX && (key == 's' || key == 't')))
+          key: value,
+    };
+    return Uri(
+      scheme: link.scheme,
+      host: link.host,
+      port: link.hasPort ? link.port : null,
+      path: link.path,
+      queryParameters: keep.isEmpty ? null : keep,
+    );
+  }
+
   /// The site's oEmbed address for [link], or null if not supported.
   static Uri? endpointFor(Uri link) {
-    final url = link.toString();
+    final url = withoutTracking(link).toString();
     if (_on(link, 'youtube.com') || _on(link, 'youtu.be')) {
       return Uri.https('www.youtube.com', '/oembed', {'url': url, 'format': 'json'});
     }
@@ -159,8 +187,12 @@ class LinkLookup {
   Future<LookupCandidate?> _fromPage(Uri link, Uri page) async {
     final String html;
     try {
+      // A whole web page, not a few KB: on mobile data only if you let
+      // everything use it.
       final bytes = await net.getBytes(page,
-          maxBytes: maxPageBytes, accept: 'text/html');
+          maxBytes: maxPageBytes,
+          accept: 'text/html',
+          purpose: NetPurpose.image);
       html = utf8.decode(bytes, allowMalformed: true);
     } on OfflineException {
       rethrow;
@@ -191,7 +223,14 @@ class LinkLookup {
   static String shortTitle(String raw) {
     final t = cleanTitle(raw.replaceAll(RegExp(r'\s+'), ' '));
     if (t.length <= maxLinkTitle) return t;
-    final cut = t.substring(0, maxLinkTitle);
+    // Cut on whole characters so an emoji is never split.
+    final b = StringBuffer();
+    for (final r in t.runes) {
+      final ch = String.fromCharCode(r);
+      if (b.length + ch.length > maxLinkTitle) break;
+      b.write(ch);
+    }
+    final cut = b.toString();
     final space = cut.lastIndexOf(' ');
     return '${(space > 40 ? cut.substring(0, space) : cut).trim()}\u2026';
   }
@@ -211,24 +250,25 @@ class LinkLookup {
   /// Reads a page's preview tags (Open Graph): title, picture and who
   /// posted it. Null if it's a sign-in page or has none.
   static LinkPreview? readPreview(String html, {required String site}) {
-    final head = html.length > maxPageBytes
-        ? html.substring(0, maxPageBytes)
-        : html;
     final tags = <String, String>{};
-    for (final m in RegExp(r'<meta\b[^>]{0,2000}>', caseSensitive: false)
-        .allMatches(head)) {
-      final tag = m.group(0)!;
+    for (final tag in metaTags(html)) {
       final key = _attr(tag, 'property') ?? _attr(tag, 'name');
       final value = _attr(tag, 'content');
       if (key == null || value == null) continue;
       tags.putIfAbsent(key.toLowerCase(), () => decodeEntities(value));
       if (tags.length > 200) break;
     }
+    // Sent to a sign-in page instead of the post.
+    final pageUrl = tags['og:url'] ?? '';
+    if (pageUrl.contains('/login') || pageUrl.contains('/accounts/')) {
+      return null;
+    }
     var title = tags['og:title'] ?? tags['twitter:title'];
     final description = tags['og:description'] ?? tags['description'];
     String? creator;
     if (title == null) return null;
     title = title.trim();
+    if (_looksLikeSignIn.hasMatch(title)) return null;
 
     switch (site) {
       case 'instagram':
@@ -273,6 +313,36 @@ class LinkLookup {
       image: safeImageUrl(tags['og:image'] ?? tags['twitter:image']),
     );
   }
+
+  /// The `<meta …>` tags of a page's head, found in one pass (no
+  /// backtracking regex over megabytes of page). Stops at `</head>` or
+  /// after [maxHeadScan] characters.
+  static const int maxHeadScan = 1024 * 1024;
+
+  static Iterable<String> metaTags(String html) sync* {
+    final lower = html.length > maxHeadScan
+        ? html.substring(0, maxHeadScan).toLowerCase()
+        : html.toLowerCase();
+    final end = lower.indexOf('</head>');
+    final limit = end < 0 ? lower.length : end;
+    var i = 0;
+    while (i < limit) {
+      final start = lower.indexOf('<meta', i);
+      if (start < 0 || start >= limit) return;
+      final close = lower.indexOf('>', start);
+      if (close < 0) return;
+      if (close - start <= 2000) yield html.substring(start, close + 1);
+      i = close + 1;
+    }
+  }
+
+  /// Sign-in titles in any of the sites' forms ("Login • Instagram",
+  /// "Facebook - log in or sign up").
+  static final RegExp _looksLikeSignIn = RegExp(
+      r'\b(?:log ?in|sign ?up|sign ?in)\b.{0,40}\b(?:facebook|instagram|'
+      r'bitchute)\b|\b(?:facebook|instagram|bitchute)\b.{0,10}\b(?:log ?in|'
+      r'sign ?up|sign ?in)\b',
+      caseSensitive: false);
 
   /// What the sites show instead of the post when they want a sign-in.
   static final RegExp _signInPage = RegExp(

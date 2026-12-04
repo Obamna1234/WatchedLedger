@@ -110,7 +110,11 @@ class MatchQueue extends ChangeNotifier {
       await runInParallel<MediaItem>(
         todo,
         workers: workers,
-        stop: () => _stop || offline || settings.offlineMode,
+        stop: () =>
+            _stop ||
+            offline ||
+            settings.offlineMode ||
+            !settings.lookupsEnabled,
         (item) async {
           final query = item.typedTitle ?? item.title;
           LookupResult? result;

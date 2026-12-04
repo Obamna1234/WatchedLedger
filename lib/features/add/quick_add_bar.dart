@@ -117,7 +117,10 @@ class _QuickAddBarState extends State<QuickAddBar> {
   }
 
   Future<bool> _duplicateOk(AppDatabase db, String title) async {
-    final duplicates = await db.findDuplicates(title);
+    final visible = AppScope.of(context).isVisible;
+    // Hidden private items are never named here.
+    final duplicates =
+        (await db.findDuplicates(title)).where(visible).toList();
     if (duplicates.isEmpty) return true;
     if (!mounted) return false;
     return await _confirmDuplicate(title, duplicates) == true;

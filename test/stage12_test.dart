@@ -278,8 +278,16 @@ void main() {
       final q = r.queue();
       final items = await settle(tester, r.db.itemsToMatch());
       await settle(tester, q.start(items));
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: MatchBanner(queue: q)),
+      await tester.pumpWidget(AppScope(
+        db: r.db,
+        settings: r.settings,
+        net: r.net,
+        lookup: r.lookup,
+        covers: r.covers,
+        network: NetworkStatus(),
+        child: MaterialApp(
+          home: Scaffold(body: MatchBanner(queue: q)),
+        ),
       ));
       expect(find.text('1 filed · 1 need you'), findsOneWidget);
       expect(find.text('Review'), findsOneWidget);
