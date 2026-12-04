@@ -11,6 +11,11 @@ on:
       - 'docs/**'
   pull_request:
   workflow_dispatch:
+  # Monthly test build of main (4th of the month, 01:29 UTC), so a change in
+  # Flutter, Xcode or the build machines shows up before a release needs it.
+  # It builds and tests only: never signed, never published.
+  schedule:
+    - cron: '29 1 4 * *'
 
 permissions:
   contents: read
@@ -23,7 +28,10 @@ jobs:
   # Every other branch and every pull request: no secrets at all, and a
   # debug-signed test APK.
   build:
-    if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+    if: >-
+      github.ref != 'refs/heads/main' ||
+      github.event_name == 'pull_request' ||
+      github.event_name == 'schedule'
     uses: ./.github/workflows/build.yml
     with:
       release: false
@@ -31,7 +39,10 @@ jobs:
   # main only: the APK is signed in the protected "release" environment
   # (see build.yml), which only main and v* tags can use.
   build-main:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' &&
+      github.event_name != 'schedule'
     uses: ./.github/workflows/build.yml
     with:
       release: false
