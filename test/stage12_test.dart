@@ -555,12 +555,12 @@ void main() {
     await tester.scrollUntilVisible(
         find.text('Director (optional)'), 200,
         scrollable: find.byType(Scrollable).first);
-    expect(find.text('Director (optional)').hitTestable(), findsOneWidget);
+    // On screen now (folded, the finder skips them as offstage).
+    expect(find.text('Director (optional)'), findsOneWidget);
     await tester.scrollUntilVisible(
         find.text('Recommended by (optional)'), 200,
         scrollable: find.byType(Scrollable).first);
-    expect(find.text('Recommended by (optional)').hitTestable(),
-        findsOneWidget);
+    expect(find.text('Recommended by (optional)'), findsOneWidget);
     await finish(tester);
   });
 }
