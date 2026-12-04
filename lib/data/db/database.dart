@@ -672,12 +672,14 @@ class AppDatabase extends _$AppDatabase {
 
   /// Links saved without a title or picture ("Link from facebook.com"),
   /// to try once more for a preview.
-  Future<List<MediaItem>> linksToPreview(DateTime notSince, {int limit = 10}) {
+  Future<List<MediaItem>> linksToPreview(DateTime notSince,
+      {required DateTime addedSince, int limit = 10}) {
     return (select(items)
           ..where((t) =>
               t.link.isNotNull() &
               t.coverUrl.isNull() &
               t.title.like('Link from %') &
+              t.addedAt.isBiggerOrEqualValue(addedSince) &
               (t.lookupAttemptedAt.isNull() |
                   t.lookupAttemptedAt.isSmallerThanValue(notSince)))
           ..orderBy([(t) => OrderingTerm.desc(t.addedAt)])

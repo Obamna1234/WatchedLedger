@@ -48,7 +48,8 @@ void main() {
     expect(c.coverUrl, 'https://i.ytimg.com/vi/abc/hqdefault.jpg');
     expect(c.link, 'https://youtu.be/abc?si=xyz');
     expect(sent.single.host, 'www.youtube.com');
-    expect(sent.single.queryParameters['url'], 'https://youtu.be/abc?si=xyz');
+    // The share-tracking "si" is not passed on (review v1.5.0, L5).
+    expect(sent.single.queryParameters['url'], 'https://youtu.be/abc');
   });
 
   test('Facebook / Instagram: kept as Videos, title typed by hand', () async {

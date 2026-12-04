@@ -78,8 +78,9 @@ class PrivacyPage extends StatelessWidget {
               'Android asks you before installing it.\n\n'
               'Nothing else is sent: no account, no device ID, no list '
               'contents, no cookies. Requests use HTTPS and name the app '
-              'only as "WatchedLedger". Wikipedia and Wikidata also get its '
-              'version and GitHub page (github.com/Obamna1234/WatchedLedger), '
+              'only as "WatchedLedger". Wikimedia (Wikipedia, Wikidata and '
+              'their picture server) also gets its version and GitHub page '
+              '(github.com/Obamna1234/WatchedLedger), '
               'because they slow down apps that don\u2019t say who they are. '
               'Like any internet request, the service can see your IP '
               'address.',
@@ -106,7 +107,10 @@ class PrivacyPage extends StatelessWidget {
                 'For Facebook, Instagram and BitChute the app opens the page '
                 'itself, like a browser without cookies or sign-in, and reads '
                 'its preview; these sites often refuse, and then you type '
-                'the title.'),
+                'the title. Share-tracking bits (like "si" or "fbclid") are '
+                'removed from the link first. A link saved as "Link from …" '
+                'is tried again in the background every few days for a '
+                'month. Web pages count as "everything" on mobile data.'),
             service('Covers', 'The same services’ image servers '
                 '(mzstatic.com, static.tvmaze.com, covers.openlibrary.org / '
                 'archive.org, books.google.com, upload.wikimedia.org, and for '

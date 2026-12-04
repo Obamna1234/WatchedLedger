@@ -107,9 +107,11 @@ class _MatchPageState extends State<MatchPage> {
   /// Gives the titles still listed tidy capitals ("a bronx tale" →
   /// "A Bronx Tale"); ones with deliberate capitals are left alone.
   Future<void> _tidyRest() async {
-    final db = AppScope.of(context).db;
+    final scope = AppScope.of(context);
+    final db = scope.db;
     var changed = 0;
     for (final p in queue.needYou) {
+      if (!scope.isVisible(p.item)) continue;
       final fresh = await db.itemById(p.item.id);
       if (fresh == null) continue;
       final tidy = tidyTitleCase(fresh.title);
@@ -193,7 +195,13 @@ class _MatchPageState extends State<MatchPage> {
 
   Widget _review(BuildContext context) {
     final theme = Theme.of(context);
-    final pending = queue.needYou;
+    final scope = AppScope.of(context);
+    // Private titles stay out of sight while private items are hidden
+    // (e.g. the app locked again after the job finished).
+    final pending = [
+      for (final p in queue.needYou)
+        if (scope.isVisible(p.item)) p,
+    ];
     final note = queue.note;
     final header = queue.total == 0 && pending.isEmpty
         ? 'Nothing to match: every title has its details.'

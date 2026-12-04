@@ -115,7 +115,12 @@ class _EditItemPageState extends State<EditItemPage> {
   }
 
   Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Check the field marked in red (it may be under '
+              '"More details").')));
+      return;
+    }
     final now = DateTime.now();
     final previous = widget.item;
 

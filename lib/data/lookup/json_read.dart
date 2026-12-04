@@ -61,6 +61,8 @@ String? safeImageUrl(Object? v) {
   if (raw.startsWith('http://')) raw = 'https://${raw.substring(7)}';
   final uri = Uri.tryParse(raw);
   if (uri == null || !NetClient.isAllowed(uri)) return null;
+  // A picture comes from an image server, never from a web page host.
+  if (NetClient.pageHosts.contains(uri.host.toLowerCase())) return null;
   return uri.toString();
 }
 
