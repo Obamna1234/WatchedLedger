@@ -178,6 +178,7 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
 - [ ] Optional: tell Claude which iPhone and iOS version you have, and whether you use a Mac or a Windows PC, so the README can lead with the right sideloading tool.
 
 ## Decisions made
+- **2026-12-04 Safety net** (owner's request, same kit as Sevbify): daily **Health check** of every outside service; monthly test build, device tests and update test (4th of each month, never signed or published); betas now also wait for every test on their exact commit; Dependabot, secret scanning, push protection and private vulnerability reporting confirmed on. The owner's guide is `claude/MAINTENANCE.md` in the claude.ai project, with ready messages 0 and A–G.
 - **2026-12-04 Wikipedia/Wikidata User-Agent** (owner chose "app name + repo link"): they get `WatchedLedger/<version> (https://github.com/Obamna1234/WatchedLedger)`, everything else still just `WatchedLedger`. Wikimedia limits unidentified apps to ~500 requests an hour, which made matching 850 titles crawl. The trade-off: Wikipedia could tell these lookups come from your app.
 - **2026-12-04 Link previews** (owner chose "fetch from the site"): Facebook, Instagram and BitChute pages are opened without cookies, tracking parameters removed, and their preview tags read; X uses its public oEmbed. Only when you add such a link, or a background retry every few days for a "Link from …" item.
 - **2026-12-04 Slate blue default theme** (owner's choice); stored as a new theme value at the end of the list.

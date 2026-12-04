@@ -63,8 +63,54 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
 
-  build:
+  # A beta is only published after every test passed on this exact commit:
+  # CI (analyze, unit and screen tests, both builds), "Update keeps the
+  # library" and "Device tests". They start on the same push, so this waits
+  # for them (up to 2 hours). If one failed, nothing is published: fix it,
+  # or re-run a flaky job, then re-run this workflow.
+  tests:
+    name: Every test passed on this commit
     needs: check
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for CI, Update keeps the library and Device tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 120); do
+            runs="$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&per_page=100")"
+            waiting=0
+            summary=''
+            for wf in ci.yml upgrade-test.yml device-tests.yml; do
+              result="$(jq -r --arg p ".github/workflows/$wf" \
+                '[.workflow_runs[] | select(.path == $p and .event == "push")] | sort_by(.created_at) | last | if . == null then "missing" else "\(.status) \(.conclusion)" end' \
+                <<<"$runs")"
+              summary="$summary $wf=$result;"
+              case "$result" in
+                'completed success') ;;
+                missing|queued*|in_progress*|waiting*|pending*|requested*) waiting=1 ;;
+                *) echo "::error::$wf did not pass on $SHA ($result). Not publishing."; exit 1 ;;
+              esac
+            done
+            if [ "$waiting" = 0 ]; then
+              echo "All tests passed:$summary" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Waiting:$summary"
+            sleep 60
+          done
+          echo "::error::Tests did not finish in time. Not publishing."
+          exit 1
+
+  build:
+    needs: [check, tests]
     if: needs.check.outputs.release == 'true'
     uses: ./.github/workflows/build.yml
     with:

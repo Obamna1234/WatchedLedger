@@ -18,6 +18,9 @@ on:
       - 'integration_test/upgrade_*'
       - '.github/workflows/upgrade-test.yml'
   workflow_dispatch:
+  # Monthly on main (4th of the month, 02:07 UTC), with the monthly test build.
+  schedule:
+    - cron: '7 2 4 * *'
 
 permissions:
   contents: read

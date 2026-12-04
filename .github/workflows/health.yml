@@ -1,0 +1,96 @@
+# Daily health check of every outside service the app talks to. No secrets,
+# no checkout of the app's code: just one tiny request to each service, the
+# way the app makes it. A failure here emails the owner (GitHub's "Run
+# failed" email); see claude/MAINTENANCE.md, message A.
+#
+# "Needed" services must answer, or the run fails. "Extra" services (links
+# from Facebook, Instagram, X, BitChute) often refuse automated requests, so
+# they only show as a warning in the run summary.
+name: Health check
+
+on:
+  schedule:
+    - cron: '43 20 * * *' # every day 20:43 UTC (04:43 Perth)
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/health.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  services:
+    name: Outside services answer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Ask each service a tiny question
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          plain='WatchedLedger'
+          wiki='WatchedLedger/health (https://github.com/Obamna1234/WatchedLedger)'
+          failed=0
+          {
+            echo '| Service | Used for | Result |'
+            echo '|---|---|---|'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # check <needed|extra> <name> <what for> <user agent> <url> <text the answer must contain>
+          check() {
+            local kind="$1" name="$2" what="$3" ua="$4" url="$5" want="$6"
+            local body code
+            body="$(mktemp)"
+            code="$(curl -sS -L --max-time 20 --max-filesize 3000000 \
+              -A "$ua" -o "$body" -w '%{http_code}' "$url" 2>/dev/null || echo 000)"
+            if [ "$code" = 200 ] && grep -q -- "$want" "$body"; then
+              echo "| $name | $what | OK |" >> "$GITHUB_STEP_SUMMARY"
+            elif [ "$kind" = needed ]; then
+              echo "| $name | $what | **FAILED** (HTTP $code) |" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::$name ($what) did not answer as expected: HTTP $code"
+              failed=1
+            else
+              echo "| $name | $what | warning (HTTP $code; this site often refuses) |" >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning::$name did not answer as expected: HTTP $code"
+            fi
+            rm -f "$body"
+          }
+
+          check needed 'Wikipedia' 'movies, games' "$wiki" \
+            'https://en.wikipedia.org/w/rest.php/v1/search/title?q=Heat&limit=3' '"pages"'
+          check needed 'Wikipedia summaries' 'genres' "$wiki" \
+            'https://en.wikipedia.org/api/rest_v1/page/summary/Heat_(1995_film)' '"extract"'
+          check needed 'Wikidata' 'niche titles' "$wiki" \
+            'https://www.wikidata.org/w/api.php?action=wbsearchentities&search=Heat&language=en&format=json&limit=3' '"search"'
+          check needed 'TVmaze' 'series, episodes' "$plain" \
+            'https://api.tvmaze.com/search/shows?q=severance' '"show"'
+          check needed 'iTunes Search' 'podcasts, audiobooks' "$plain" \
+            'https://itunes.apple.com/search?term=serial&media=podcast&limit=2' '"results"'
+          check needed 'Open Library' 'books' "$plain" \
+            'https://openlibrary.org/search.json?q=dune&limit=2' '"docs"'
+          # Google Books limits keyless requests per address; GitHub's shared
+          # machines often hit that, so it only warns.
+          check extra 'Google Books' 'books (fallback)' "$plain" \
+            'https://www.googleapis.com/books/v1/volumes?q=dune&maxResults=2' '"items"'
+          check needed 'GitHub releases' 'in-app updates' "$plain" \
+            "https://api.github.com/repos/$REPO/releases/latest" '"tag_name"'
+          check needed 'YouTube oEmbed' 'YouTube links' "$plain" \
+            'https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=dQw4w9WgXcQ&format=json' '"title"'
+          check extra 'Vimeo oEmbed' 'Vimeo links' "$plain" \
+            'https://vimeo.com/api/oembed.json?url=https://vimeo.com/76979871' '"title"'
+          check extra 'X oEmbed' 'X links' "$plain" \
+            'https://publish.twitter.com/oembed?url=https://x.com/jack/status/20&omit_script=1&dnt=true' '"html"'
+          check extra 'Facebook page' 'Facebook links' "$plain" \
+            'https://www.facebook.com/facebook' 'og:'
+          check extra 'Instagram page' 'Instagram links' "$plain" \
+            'https://www.instagram.com/instagram/' 'og:'
+          check extra 'BitChute page' 'BitChute links' "$plain" \
+            'https://www.bitchute.com/' '<html'
+
+          if [ "$failed" = 1 ]; then
+            echo '' >> "$GITHUB_STEP_SUMMARY"
+            echo 'A needed service did not answer. If it is fine again tomorrow, nothing to do. Otherwise send Claude message A from claude/MAINTENANCE.md.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
