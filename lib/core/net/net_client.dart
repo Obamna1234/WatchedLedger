@@ -312,7 +312,7 @@ class NetClient {
     }
     final request = http.Request('POST', url)
       ..followRedirects = false
-      ..headers['User-Agent'] = userAgentFor(current.host)
+      ..headers['User-Agent'] = userAgent
       ..headers['Content-Type'] = 'application/octet-stream'
       ..bodyBytes = body;
     final response = await _inner.send(request);

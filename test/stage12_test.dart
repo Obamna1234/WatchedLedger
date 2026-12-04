@@ -368,7 +368,7 @@ void main() {
           '&#xD800; video">'
           '<meta property="og:image" content="https://evil.example/x.jpg">';
       final p = LinkLookup.readPreview(html, site: 'facebook')!;
-      expect(p.title, isNot(contains('‮')));
+      expect(p.title, isNot(contains('\u202E')));
       expect(p.title, contains('Nice'));
       expect(p.image, isNull);
     });

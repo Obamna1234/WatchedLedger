@@ -87,9 +87,9 @@ class LinkLookup {
     final story = link.queryParameters['story_fbid'];
     final id = link.queryParameters['id'];
     final keep = {
-      if (v != null) 'v': v,
-      if (story != null) 'story_fbid': story,
-      if (id != null && story != null) 'id': id,
+      'v': ?v,
+      'story_fbid': ?story,
+      if (story != null) 'id': ?id,
     };
     return keep.isEmpty ? null : keep;
   }
