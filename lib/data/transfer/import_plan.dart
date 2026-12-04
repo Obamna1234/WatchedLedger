@@ -94,6 +94,7 @@ Future<void> lookupAll(
   LookupService lookup,
   List<ImportEntry> entries, {
   void Function(int done, int total)? onProgress,
+  void Function(ImportEntry entry)? onLooked,
   bool Function()? cancelled,
   int workers = 4,
 }) async {
@@ -121,6 +122,7 @@ Future<void> lookupAll(
       } catch (_) {
         e.looked = true;
       }
+      onLooked?.call(e);
       onProgress?.call(++done, todo.length);
     },
   );

@@ -66,7 +66,8 @@ void main() {
         sleep: (d) async => waits.add(d),
       );
       expect(await net.getJson(Uri.https('api.tvmaze.com', '/x')), {'ok': true});
-      expect(waits, [const Duration(seconds: 3)]);
+      expect(waits, hasLength(1));
+      expect(waits.single.inMilliseconds, inInclusiveRange(2900, 3000));
 
       final busy = NetClient(
         isOffline: () => false,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/app_scope.dart';
+import '../../core/sanitise.dart';
 import '../../core/update/app_updater.dart';
 import '../../core/home_widget_sync.dart';
 import '../../core/share_receiver.dart';
@@ -20,6 +21,7 @@ import '../folders/folders_page.dart';
 import '../import/import_page.dart';
 import '../update/update_page.dart';
 import '../lists/category_page.dart';
+import '../match/match_banner.dart';
 import '../picker/picker_page.dart';
 import '../search/list_search.dart';
 import '../settings/settings_page.dart';
@@ -177,6 +179,19 @@ class _HomePageState extends State<HomePage> {
         onImport: _openImport,
       );
 
+  /// Search found nothing on your lists: add what was typed, looked up
+  /// online like any new title.
+  void _addFromSearch(String text) {
+    final status = _statuses[_current]!.value;
+    _closeSearch();
+    unawaited(showAddSheet(
+      context,
+      category: _current,
+      status: status,
+      text: text,
+    ));
+  }
+
   void _openImport() {
     unawaited(Navigator.of(context).push<int>(MaterialPageRoute(
       builder: (_) => ImportPage(initialCategory: _current),
@@ -331,13 +346,16 @@ class _HomePageState extends State<HomePage> {
                 category: _current,
                 status: _statuses[_current]!,
                 onShow: _showList,
+                onAdd: _addFromSearch,
               ),
             Expanded(
               child: CategoryPage(
                 key: PageStorageKey(_current),
                 category: _current,
                 status: _statuses[_current]!,
-                onSearch: _openSearch,
+                // One search bar: the grey one steps aside while the
+                // search field at the top is open.
+                onSearch: _search.active ? null : _openSearch,
                 onImport: _openImport,
                 onSelecting: (on) {
                   if (mounted && on != _selecting) {
@@ -349,6 +367,35 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
       ),
+    );
+  }
+
+  /// While titles are matched in the background, a slim bar sits at the
+  /// top of every tab. The tree keeps its shape when it comes and goes, so
+  /// nothing below loses its place.
+  Widget _withMatchBanner(Widget body) {
+    final queue = AppScope.of(context).matchQueue;
+    if (queue == null) return body;
+    return ListenableBuilder(
+      listenable: queue,
+      child: body,
+      builder: (context, child) {
+        final show = queue.hasNews;
+        return Column(
+          children: [
+            if (show)
+              SafeArea(bottom: false, child: MatchBanner(queue: queue)),
+            Expanded(
+              key: const ValueKey('tab'),
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: show,
+                child: child!,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -373,7 +420,7 @@ class _HomePageState extends State<HomePage> {
         }
       },
       child: Scaffold(
-        body: body,
+        body: _withMatchBanner(body),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _page,
           onDestinationSelected: (i) {
@@ -462,11 +509,13 @@ class _ElsewhereBar extends StatefulWidget {
     required this.category,
     required this.status,
     required this.onShow,
+    required this.onAdd,
   });
 
   final MediaCategory category;
   final ValueNotifier<ListStatus> status;
   final void Function(MediaCategory, ListStatus) onShow;
+  final void Function(String text) onAdd;
 
   @override
   State<_ElsewhereBar> createState() => _ElsewhereBarState();
@@ -492,8 +541,7 @@ class _ElsewhereBarState extends State<_ElsewhereBar> {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         child: Text(
-          'Type to highlight every match. Use ▲ ▼ or Enter to jump between '
-          'them; you can tick items straight from the results.',
+          'Finds titles already on your lists. ▲ ▼ jump between matches.',
           style: theme.textTheme.bodySmall,
         ),
       );
@@ -513,13 +561,38 @@ class _ElsewhereBarState extends State<_ElsewhereBar> {
             final key = (item.category, item.status);
             counts[key] = (counts[key] ?? 0) + 1;
           }
+          if (counts.isEmpty && search.total == 0) {
+            // Not on any list: offer to add it (looked up online).
+            final typed = cleanTitle(query);
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Not on your lists yet.',
+                      style: theme.textTheme.bodyMedium),
+                  if (typed.isNotEmpty && category != MediaCategory.video) ...[
+                    const SizedBox(height: 8),
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Icons.add),
+                      label: Text(
+                        'Add \u201c${tidyTitleCase(typed)}\u201d to '
+                        '${category.tabLabel}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onPressed: () => widget.onAdd(typed),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          }
           if (counts.isEmpty) {
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
               child: Text(
-                search.total == 0
-                    ? 'No matches in any list.'
-                    : 'No matches in your other lists.',
+                'No matches in your other lists.',
                 style: theme.textTheme.bodySmall,
               ),
             );

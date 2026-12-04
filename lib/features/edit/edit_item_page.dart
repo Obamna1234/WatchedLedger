@@ -299,6 +299,27 @@ class _EditItemPageState extends State<EditItemPage> {
     Navigator.of(context).pop(const EditDeleteRequested());
   }
 
+  /// Under "More details" while it's folded: what's filled in there, or
+  /// what can be.
+  String _moreSummary(String creatorLabel) {
+    final filled = [
+      if (_creator.text.trim().isNotEmpty) creatorLabel,
+      if (_category != MediaCategory.video && _link.text.trim().isNotEmpty)
+        'link',
+      if (_where.text.trim().isNotEmpty) 'where to watch',
+      if (_recommendedBy.text.trim().isNotEmpty) 'recommended by',
+      if (_watchWith.isNotEmpty) 'watch with',
+      if (_upcoming) 'not out yet',
+      if (_private) 'private',
+      if (_tags.isNotEmpty) 'tags',
+    ];
+    if (filled.isEmpty) {
+      return '$creatorLabel, link, where to watch, tags, diary…';
+    }
+    final text = filled.join(', ');
+    return text[0].toUpperCase() + text.substring(1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -476,6 +497,133 @@ class _EditItemPageState extends State<EditItemPage> {
               ],
             ),
             gap,
+            Text('Your rating', style: theme.textTheme.titleSmall),
+            Row(
+              children: [
+                for (var star = 1; star <= 5; star++)
+                  IconButton(
+                    tooltip: '$star star${star == 1 ? '' : 's'}',
+                    icon: Icon(
+                      (_rating ?? 0) >= star ? Icons.star : Icons.star_border,
+                      color: theme.colorScheme.primary,
+                    ),
+                    // Tapping the current rating again clears it.
+                    onPressed: () => setState(
+                      () => _rating = _rating == star ? null : star,
+                    ),
+                  ),
+              ],
+            ),
+            gap,
+            TextFormField(
+              controller: _note,
+              decoration: const InputDecoration(
+                labelText: 'Note (one line, optional)',
+                border: OutlineInputBorder(),
+              ),
+              inputFormatters: [
+                LengthLimitingTextInputFormatter(kMaxNoteLength),
+              ],
+            ),
+            if (_category == MediaCategory.book ||
+                _category == MediaCategory.audiobook) ...[
+              gap,
+              ProgressEditor(
+                key: ValueKey(_category),
+                category: _category,
+                unit: _progressUnit,
+                current: _progressCurrent,
+                total: _progressTotal,
+                onChanged: (unit, current, total) => setState(() {
+                  final switched = unit != _progressUnit;
+                  _progressUnit = unit;
+                  _progressCurrent = current;
+                  _progressTotal = switched && unit == ProgressUnit.pages
+                      ? widget.item.pages
+                      : total;
+                }),
+              ),
+            ],
+            if (_category == MediaCategory.series) ...[
+              gap,
+              OutlinedButton.icon(
+                icon: const Icon(Icons.format_list_numbered),
+                label: Text(_following
+                    ? 'Seasons & episodes (following)'
+                    : 'Seasons & episodes'),
+                onPressed: _openEpisodes,
+              ),
+              if (widget.item.source != 'tvmaze')
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Tick seasons and episodes by hand. Matching the show '
+                    'with TVmaze ("Look up details") adds the real episode '
+                    'list and "new episode" reminders.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              gap,
+              Text('Progress', style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _Counter(
+                      label: 'Season',
+                      value: _season,
+                      onChanged: (v) => setState(() => _season = v),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _Counter(
+                      label: 'Episode',
+                      value: _episode,
+                      onChanged: (v) => setState(() => _episode = v),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            // Videos live by their link, so it stays in view for them.
+            if (_category == MediaCategory.video) ...[
+              gap,
+            TextFormField(
+              controller: _link,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              decoration: InputDecoration(
+                labelText: 'Link (optional)',
+                hintText: 'https://…',
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  tooltip: 'Open link',
+                  icon: const Icon(Icons.open_in_new),
+                  onPressed: () => openLink(context, _link.text),
+                ),
+              ),
+              validator: (v) => v == null || v.trim().isEmpty || cleanLink(v) != null
+                  ? null
+                  : 'That doesn\u2019t look like a web link',
+              inputFormatters: [LengthLimitingTextInputFormatter(2000)],
+            ),
+            ],
+            gap,
+            Theme(
+              // No divider lines above and below the fold-out.
+              data: theme.copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: EdgeInsets.zero,
+                // Kept built while folded, so its fields are still checked
+                // on Save.
+                maintainState: true,
+                expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                leading: const Icon(Icons.tune),
+                title: const Text('More details'),
+                subtitle: Text(_moreSummary(creatorLabel)),
+                children: [
             TextFormField(
               controller: _creator,
               decoration: InputDecoration(
@@ -509,35 +657,7 @@ class _EditItemPageState extends State<EditItemPage> {
                 );
               },
             ),
-            gap,
-            Text('Your rating', style: theme.textTheme.titleSmall),
-            Row(
-              children: [
-                for (var star = 1; star <= 5; star++)
-                  IconButton(
-                    tooltip: '$star star${star == 1 ? '' : 's'}',
-                    icon: Icon(
-                      (_rating ?? 0) >= star ? Icons.star : Icons.star_border,
-                      color: theme.colorScheme.primary,
-                    ),
-                    // Tapping the current rating again clears it.
-                    onPressed: () => setState(
-                      () => _rating = _rating == star ? null : star,
-                    ),
-                  ),
-              ],
-            ),
-            gap,
-            TextFormField(
-              controller: _note,
-              decoration: const InputDecoration(
-                labelText: 'Note (one line, optional)',
-                border: OutlineInputBorder(),
-              ),
-              inputFormatters: [
-                LengthLimitingTextInputFormatter(kMaxNoteLength),
-              ],
-            ),
+            if (_category != MediaCategory.video) ...[
             gap,
             TextFormField(
               controller: _link,
@@ -558,6 +678,7 @@ class _EditItemPageState extends State<EditItemPage> {
                   : 'That doesn\u2019t look like a web link',
               inputFormatters: [LengthLimitingTextInputFormatter(2000)],
             ),
+            ],
             gap,
             WhereField(controller: _where),
             gap,
@@ -642,25 +763,6 @@ class _EditItemPageState extends State<EditItemPage> {
               tags: _tags,
               onChanged: (t) => setState(() => _tags = t),
             ),
-            if (_category == MediaCategory.book ||
-                _category == MediaCategory.audiobook) ...[
-              gap,
-              ProgressEditor(
-                key: ValueKey(_category),
-                category: _category,
-                unit: _progressUnit,
-                current: _progressCurrent,
-                total: _progressTotal,
-                onChanged: (unit, current, total) => setState(() {
-                  final switched = unit != _progressUnit;
-                  _progressUnit = unit;
-                  _progressCurrent = current;
-                  _progressTotal = switched && unit == ProgressUnit.pages
-                      ? widget.item.pages
-                      : total;
-                }),
-              ),
-            ],
             gap,
             DiarySection(
               item: widget.item,
@@ -670,48 +772,9 @@ class _EditItemPageState extends State<EditItemPage> {
                 if (c == null || date.isAfter(c)) _completedAt = date;
               }),
             ),
-            if (_category == MediaCategory.series) ...[
-              gap,
-              OutlinedButton.icon(
-                icon: const Icon(Icons.format_list_numbered),
-                label: Text(_following
-                    ? 'Seasons & episodes (following)'
-                    : 'Seasons & episodes'),
-                onPressed: _openEpisodes,
-              ),
-              if (widget.item.source != 'tvmaze')
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    'Tick seasons and episodes by hand. Matching the show '
-                    'with TVmaze ("Look up details") adds the real episode '
-                    'list and "new episode" reminders.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ),
-              gap,
-              Text('Progress', style: theme.textTheme.titleSmall),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _Counter(
-                      label: 'Season',
-                      value: _season,
-                      onChanged: (v) => setState(() => _season = v),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _Counter(
-                      label: 'Episode',
-                      value: _episode,
-                      onChanged: (v) => setState(() => _episode = v),
-                    ),
-                  ),
                 ],
               ),
-            ],
+            ),
           ],
         ),
       ),

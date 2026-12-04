@@ -136,7 +136,7 @@ class SettingsPage extends StatelessWidget {
               ),
             ],
             section('Appearance'),
-            for (final mode in AppThemeMode.values)
+            for (final mode in AppThemeModeLabels.shown)
               ListTile(
                 title: Text(mode.label),
                 trailing: settings.themeMode == mode

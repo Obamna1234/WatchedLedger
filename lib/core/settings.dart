@@ -44,7 +44,7 @@ class SettingsController extends ChangeNotifier {
   static const _kUpdates = 'update_checks';
   static const _kLastUpdateCheck = 'last_update_check';
 
-  AppThemeMode _themeMode = AppThemeMode.system;
+  AppThemeMode _themeMode = AppThemeModeLabels.fallback;
   bool _offlineMode = false;
   bool _lookupsEnabled = true;
   MobileDataUse _mobileData = MobileDataUse.none;
@@ -75,7 +75,7 @@ class SettingsController extends ChangeNotifier {
     final values = await _db.readSettings();
     _themeMode = AppThemeMode.values.firstWhere(
       (m) => m.name == values[_kTheme],
-      orElse: () => AppThemeMode.system,
+      orElse: () => AppThemeModeLabels.fallback,
     );
     _offlineMode = values[_kOffline] == 'true';
     _lookupsEnabled = values[_kLookups] != 'false';

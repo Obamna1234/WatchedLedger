@@ -55,7 +55,8 @@ int? yearOf(Object? v) {
 /// Accepts a cover URL only if it is HTTPS on an allowed host. Plain-HTTP
 /// links from Google Books are upgraded to HTTPS.
 String? safeImageUrl(Object? v) {
-  if (v is! String || v.length > 1000) return null;
+  // Facebook/Instagram picture links carry long signed query strings.
+  if (v is! String || v.length > 2048) return null;
   var raw = v.trim();
   if (raw.startsWith('http://')) raw = 'https://${raw.substring(7)}';
   final uri = Uri.tryParse(raw);

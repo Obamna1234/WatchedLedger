@@ -21,6 +21,7 @@ Future<void> showAddSheet(
   required MediaCategory category,
   ListStatus status = ListStatus.todo,
   VoidCallback? onImport,
+  String? text,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -33,7 +34,8 @@ Future<void> showAddSheet(
         child: QuickAddBar(
           category: category,
           status: status,
-          autofocus: true,
+          autofocus: text == null,
+          initialText: text,
           onAdded: () => Navigator.of(sheetContext).pop(),
           onImport: onImport == null
               ? null
@@ -57,6 +59,7 @@ class QuickAddBar extends StatefulWidget {
     this.autofocus = false,
     this.onAdded,
     this.onImport,
+    this.initialText,
   });
 
   final MediaCategory category;
@@ -72,17 +75,31 @@ class QuickAddBar extends StatefulWidget {
   /// Lets the home screen widget's "+" jump straight into typing.
   final FocusNode? focusNode;
 
+  /// Typed in already and looked up straight away ("Add 'The Boys' to
+  /// Series" from a search that found nothing on your lists).
+  final String? initialText;
+
   @override
   State<QuickAddBar> createState() => _QuickAddBarState();
 }
 
 class _QuickAddBarState extends State<QuickAddBar> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initialText);
   final _ownFocus = FocusNode();
   FocusNode get _focus => widget.focusNode ?? _ownFocus;
   late MediaCategory _category = widget.category;
   late ListStatus _status = widget.status;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if ((widget.initialText ?? '').trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_submit());
+      });
+    }
+  }
 
   @override
   void didUpdateWidget(QuickAddBar oldWidget) {

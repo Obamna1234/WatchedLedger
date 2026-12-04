@@ -16,6 +16,7 @@ import 'data/covers/cover_cache.dart';
 import 'data/db/open.dart';
 import 'data/lookup/background_matcher.dart';
 import 'data/lookup/lookup_service.dart';
+import 'data/lookup/match_queue.dart';
 import 'features/recovery/recovery_page.dart';
 
 void main() {
@@ -76,12 +77,20 @@ class _BootAppState extends State<BootApp> {
       );
       final lookup = LookupService(net);
       final covers = await CoverCache.open(net);
+      final matchQueue = MatchQueue(
+        db: result.db,
+        lookup: lookup,
+        covers: covers,
+        net: net,
+        settings: settings,
+      );
       final matcher = BackgroundMatcher(
         db: result.db,
         lookup: lookup,
         covers: covers,
         net: net,
         settings: settings,
+        paused: () => matchQueue.running,
       );
       // Fill in details/covers when the connection or settings allow it.
       network.addListener(matcher.run);
@@ -113,6 +122,7 @@ class _BootAppState extends State<BootApp> {
         covers: covers,
         network: network,
         matcher: matcher,
+        matchQueue: matchQueue,
         lock: lock,
         reminders: reminders,
         updater: updater,
@@ -135,7 +145,7 @@ class _BootAppState extends State<BootApp> {
     return MaterialApp(
       title: 'WatchedLedger',
       debugShowCheckedModeBanner: false,
-      theme: lightTheme(),
+      theme: slateTheme(),
       darkTheme: darkTheme(),
       home: switch (result) {
         null => const Scaffold(body: Center(child: CircularProgressIndicator())),

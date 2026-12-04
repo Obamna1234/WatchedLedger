@@ -77,8 +77,11 @@ class PrivacyPage extends StatelessWidget {
               'downloads the new version from GitHub, checks it, and '
               'Android asks you before installing it.\n\n'
               'Nothing else is sent: no account, no device ID, no list '
-              'contents, no cookies. Requests use HTTPS and a generic app '
-              'name. Like any internet request, the service can see your IP '
+              'contents, no cookies. Requests use HTTPS and name the app '
+              'only as "WatchedLedger". Wikipedia and Wikidata also get its '
+              'version and GitHub page (github.com/Obamna1234/WatchedLedger), '
+              'because they slow down apps that don\u2019t say who they are. '
+              'Like any internet request, the service can see your IP '
               'address.',
             ),
             body(
@@ -97,12 +100,17 @@ class PrivacyPage extends StatelessWidget {
             service('Niche titles', 'Wikidata, only if the services above '
                 'find nothing'),
             service('Links', 'Only the link you paste, sent to the site it '
-                'points to (YouTube, Vimeo, TikTok, Dailymotion, Spotify, '
-                'SoundCloud, Reddit) to get the title and thumbnail. '
-                'Facebook and Instagram are not contacted.'),
+                'points to, to get the title and thumbnail: YouTube, Vimeo, '
+                'TikTok, Dailymotion, Spotify, SoundCloud, Reddit and X '
+                '(publish.twitter.com) through their public preview service. '
+                'For Facebook, Instagram and BitChute the app opens the page '
+                'itself, like a browser without cookies or sign-in, and reads '
+                'its preview; these sites often refuse, and then you type '
+                'the title.'),
             service('Covers', 'The same services’ image servers '
                 '(mzstatic.com, static.tvmaze.com, covers.openlibrary.org / '
-                'archive.org, books.google.com, upload.wikimedia.org)'),
+                'archive.org, books.google.com, upload.wikimedia.org, and for '
+                'links fbcdn.net, cdninstagram.com, bitchute.com)'),
             body('The app refuses to contact any other address.'),
             heading('Never collected'),
             body(
