@@ -70,7 +70,9 @@ jobs:
             'https://itunes.apple.com/search?term=serial&media=podcast&limit=2' '"results"'
           check needed 'Open Library' 'books' "$plain" \
             'https://openlibrary.org/search.json?q=dune&limit=2' '"docs"'
-          check needed 'Google Books' 'books (fallback)' "$plain" \
+          # Google Books limits keyless requests per address; GitHub's shared
+          # machines often hit that, so it only warns.
+          check extra 'Google Books' 'books (fallback)' "$plain" \
             'https://www.googleapis.com/books/v1/volumes?q=dune&maxResults=2' '"items"'
           check needed 'GitHub releases' 'in-app updates' "$plain" \
             "https://api.github.com/repos/$REPO/releases/latest" '"tag_name"'
@@ -79,7 +81,7 @@ jobs:
           check extra 'Vimeo oEmbed' 'Vimeo links' "$plain" \
             'https://vimeo.com/api/oembed.json?url=https://vimeo.com/76979871' '"title"'
           check extra 'X oEmbed' 'X links' "$plain" \
-            'https://publish.twitter.com/oembed?url=https://x.com/X/status/1&omit_script=1&dnt=true' '"html"'
+            'https://publish.twitter.com/oembed?url=https://x.com/jack/status/20&omit_script=1&dnt=true' '"html"'
           check extra 'Facebook page' 'Facebook links' "$plain" \
             'https://www.facebook.com/facebook' 'og:'
           check extra 'Instagram page' 'Instagram links' "$plain" \
