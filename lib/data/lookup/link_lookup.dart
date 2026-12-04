@@ -78,7 +78,12 @@ class LinkLookup {
     };
     if (!pages.contains(h)) return null;
     // Only the page itself: no tracking parameters sent back to the site.
-    return link.replace(queryParameters: _keepQuery(link), fragment: '');
+    return Uri(
+      scheme: 'https',
+      host: h,
+      path: link.path,
+      queryParameters: _keepQuery(link),
+    );
   }
 
   /// Facebook's watch pages need "v"; everything else drops its query.

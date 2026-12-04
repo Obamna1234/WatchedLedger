@@ -543,15 +543,24 @@ void main() {
     expect(find.text('Title'), findsOneWidget);
     expect(find.text('Your rating'), findsOneWidget);
     expect(find.text('More details'), findsOneWidget);
-    expect(find.text('Recommended by (optional)').hitTestable(),
-        findsNothing);
+    // Folded: those fields aren't shown at all.
+    expect(find.text('Director (optional)'), findsNothing);
+    expect(find.text('Recommended by (optional)'), findsNothing);
+    await tester.ensureVisible(find.text('More details'));
+    await tester.pump();
     await tester.tap(find.text('More details'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
+    await tester.scrollUntilVisible(
+        find.text('Director (optional)'), 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Director (optional)').hitTestable(), findsOneWidget);
+    await tester.scrollUntilVisible(
+        find.text('Recommended by (optional)'), 200,
+        scrollable: find.byType(Scrollable).first);
     expect(find.text('Recommended by (optional)').hitTestable(),
         findsOneWidget);
-    expect(find.text('Director (optional)').hitTestable(), findsOneWidget);
     await finish(tester);
   });
 }
