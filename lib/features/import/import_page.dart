@@ -54,6 +54,13 @@ class _ImportPageState extends State<ImportPage> {
   List<ImportEntry> _entries = [];
   int _done = 0, _total = 0;
   bool _cancel = false;
+
+  /// The latest titles looked up, newest first, shown while it works.
+  final List<ImportEntry> _recent = [];
+
+  /// "Skip the rest" was tapped: what's left is matched in the background
+  /// after saving.
+  bool _skipped = false;
   bool _onlyToCheck = false;
   bool _saving = false;
   String? _lookupNote;
@@ -159,11 +166,17 @@ class _ImportPageState extends State<ImportPage> {
       return;
     }
     _cancel = false;
+    _skipped = false;
+    _recent.clear();
     setState(() => _phase = _Phase.lookingUp);
     await lookupAll(
       scope.lookup,
       _entries,
       cancelled: () => _cancel || !mounted,
+      onLooked: (e) {
+        _recent.insert(0, e);
+        if (_recent.length > 6) _recent.removeLast();
+      },
       onProgress: (d, t) {
         if (!mounted) return;
         setState(() {
@@ -176,12 +189,16 @@ class _ImportPageState extends State<ImportPage> {
     await markDuplicates(scope.db, _entries);
     if (!mounted) return;
     final missed = _entries.where((e) => e.include && !e.looked).length;
+    final background = _skipped && scope.matchQueue != null;
     setState(() {
-      _lookupNote = missed > 0
-          ? '$missed titles were not looked up. They are saved as typed '
-              '(in Uncategorised). Tap "Match them" there, or More → Match '
-              'uncategorised titles, to look them up later.'
-          : null;
+      _lookupNote = missed == 0
+          ? null
+          : background
+              ? '$missed titles will be looked up in the background after '
+                  'you save. You can keep using the app meanwhile.'
+              : '$missed titles were not looked up. They are saved as typed '
+                  '(in Uncategorised). Tap "Match them" there, or More → '
+                  'Match uncategorised titles, to look them up later.';
       _phase = _Phase.review;
     });
   }
@@ -239,9 +256,25 @@ class _ImportPageState extends State<ImportPage> {
   Future<void> _save() async {
     setState(() => _saving = true);
     final scope = AppScope.of(context);
-    final added = await saveImport(scope.db, _entries);
-    final matcher = scope.matcher;
-    if (matcher != null) unawaited(matcher.run());
+    final now = DateTime.now();
+    final added = await saveImport(scope.db, _entries, now: now);
+    final queue = scope.matchQueue;
+    final missed = _entries.any((e) => e.include && !e.looked);
+    if (_skipped && missed && queue != null && !queue.running) {
+      // The titles skipped a moment ago carry on in the background.
+      // Just this import's titles (dates are stored to the second).
+      final second = now.millisecondsSinceEpoch ~/ 1000;
+      final fresh = await scope.db.itemsToMatch();
+      unawaited(queue.start([
+        for (final i in fresh)
+          if (i.addedAt.millisecondsSinceEpoch ~/ 1000 == second &&
+              i.matchState == MatchState.unmatched)
+            i,
+      ]));
+    } else {
+      final matcher = scope.matcher;
+      if (matcher != null) unawaited(matcher.run());
+    }
     if (!mounted) return;
     Navigator.of(context).pop(added);
   }
@@ -283,8 +316,15 @@ class _ImportPageState extends State<ImportPage> {
             keyboardType: TextInputType.multiline,
             decoration: const InputDecoration(
               border: OutlineInputBorder(),
-              hintText: 'Heat (1995)\n[x] The Wire\n~~Dune~~',
+              hintText: 'Paste your list here',
             ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Ticked or crossed-out lines (like "[x] The Wire" or "~~Dune~~") '
+            'go to Watched. A year in brackets, like "Heat (1995)", picks '
+            'the right version.',
+            style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
           Text('Titles without a category are added to',
@@ -336,27 +376,44 @@ class _ImportPageState extends State<ImportPage> {
 
   Widget _buildProgress(BuildContext context) {
     final theme = Theme.of(context);
+    final background = AppScope.of(context).matchQueue != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Looking up titles')),
-      body: Center(
+      appBar: AppBar(title: const Text('Finding your titles')),
+      body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              LinearProgressIndicator(value: _total == 0 ? null : _done / _total),
-              const SizedBox(height: 16),
-              Text('$_done of $_total', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  minHeight: 8,
+                  value: _total == 0 || _done == 0 ? null : _done / _total,
+                ),
+              ),
+              const SizedBox(height: 12),
               Text(
-                  'Only each title is sent. A few are looked up at once, '
-                  "spaced out so the free services aren't overloaded.",
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall),
-              const SizedBox(height: 24),
+                _total == 0 ? 'Starting…' : '$_done of $_total',
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: ListView(
+                  children: [
+                    for (final e in _recent)
+                      _FoundTile(key: ObjectKey(e), entry: e),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
               TextButton(
-                onPressed: () => _cancel = true,
-                child: const Text('Skip the rest (save them as typed)'),
+                onPressed: () {
+                  _skipped = true;
+                  _cancel = true;
+                },
+                child: Text(background
+                    ? 'Skip the rest (finish in the background)'
+                    : 'Skip the rest (save them as typed)'),
               ),
             ],
           ),
@@ -652,6 +709,48 @@ class _GroupHeader extends StatelessWidget {
             child: Text('All $todoLabel'.toLowerCase()),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One title as it's found during an import: its cover, the official name
+/// and year (or as typed, if nothing clear came back). Fades in.
+class _FoundTile extends StatelessWidget {
+  const _FoundTile({super.key, required this.entry});
+
+  final ImportEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = entry.match;
+    final year = m?.year ?? entry.row.year;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 350),
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+            offset: Offset(0, (1 - t) * -12), child: child),
+      ),
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: RemoteThumb(
+          key: ValueKey(m?.coverUrl),
+          url: m?.coverUrl,
+          category: entry.category,
+        ),
+        title: Text(m?.title ?? entry.title,
+            maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          [
+            if (year != null) '$year',
+            m == null ? 'to check' : entry.category.tabLabel,
+          ].join(' · '),
+        ),
+        trailing: m == null
+            ? const Icon(Icons.help_outline)
+            : const Icon(Icons.check_circle_outline),
       ),
     );
   }

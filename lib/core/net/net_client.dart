@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../build_info.dart';
+
 /// Thrown when Offline mode is on. Nothing was sent.
 class OfflineException implements Exception {
   const OfflineException();
@@ -39,7 +41,9 @@ class BlockedRequestException implements Exception {
 /// - Refuses everything while Offline mode is on.
 /// - HTTPS only, to an allowlist of lookup/cover hosts (checked again on
 ///   every redirect).
-/// - Sends a generic User-Agent and nothing else identifying; no cookies.
+/// - Sends just the app's name as User-Agent, no cookies. Wikipedia and
+///   Wikidata also get the version and the app's GitHub page, because they
+///   slow down apps that don't say who they are (see [userAgentFor]).
 /// - Time-limited and size-capped so a bad server can't hang or flood us.
 ///
 /// Every host here must also be listed on the in-app Privacy page and in
@@ -100,6 +104,19 @@ class NetClient {
     'open.spotify.com',
     'soundcloud.com',
     'www.reddit.com',
+    'publish.twitter.com', // X posts: text and author (oEmbed)
+    // Pasted links without a keyless oEmbed: the page's preview tags.
+    'facebook.com',
+    'www.facebook.com',
+    'm.facebook.com',
+    'web.facebook.com',
+    'fb.watch',
+    'www.fb.watch',
+    'instagram.com',
+    'www.instagram.com',
+    'bitchute.com',
+    'www.bitchute.com',
+    'old.bitchute.com',
   };
 
   /// App updates only: the newest release of this app on GitHub, and its
@@ -125,10 +142,29 @@ class NetClient {
     '.scdn.co', // Spotify artwork
     '.spotifycdn.com',
     '.sndcdn.com', // SoundCloud artwork
+    '.fbcdn.net', // Facebook pictures
+    '.cdninstagram.com', // Instagram pictures
+    '.bitchute.com', // BitChute thumbnails (static-3.bitchute.com)
   ];
 
   static const Duration timeout = Duration(seconds: 12);
   static const String userAgent = 'WatchedLedger';
+
+  /// What Wikimedia's User-Agent policy asks for: name, version and where
+  /// the app lives. Without it, lookups are limited to about 500 an hour.
+  static const String wikimediaUserAgent =
+      'WatchedLedger/$kAppVersion (https://github.com/Obamna1234/WatchedLedger)';
+
+  /// The fuller name goes only to Wikipedia and Wikidata (owner's choice,
+  /// 2026-12-04); every other service sees just "WatchedLedger".
+  static String userAgentFor(String host) {
+    final h = host.toLowerCase();
+    return h == 'en.wikipedia.org' ||
+            h == 'www.wikidata.org' ||
+            h.endsWith('.wikimedia.org')
+        ? wikimediaUserAgent
+        : userAgent;
+  }
   static const int maxJsonBytes = 2 * 1024 * 1024;
   static const int maxImageBytes = 4 * 1024 * 1024;
   static const int _maxRedirects = 3;
@@ -167,21 +203,29 @@ class NetClient {
         if (attempt >= _busyRetries) {
           throw http.ClientException('HTTP ${busy.status}', url);
         }
-        await _sleep(busy.retryAfter);
+        // Everything waiting for this service waits too, not just this one.
+        _holdHost(url.host.toLowerCase(), busy.retryAfter);
       }
     }
   }
 
-  /// Keeps [politeSpacing] between requests to the same host.
+  /// Keeps [politeSpacing] between requests to the same host, and honours
+  /// a "slow down" from it ([_holdHost]).
   Future<void> _waitTurn(String host) async {
-    final gap = _spacing[host];
-    if (gap == null) return;
+    final gap = _spacing[host] ?? Duration.zero;
     final now = DateTime.now();
     final next = _nextSlot[host];
     final at = next == null || next.isBefore(now) ? now : next;
     _nextSlot[host] = at.add(gap);
     final wait = at.difference(now);
     if (wait > Duration.zero) await _sleep(wait);
+  }
+
+  /// A host said it's busy: no request goes to it for [wait].
+  void _holdHost(String host, Duration wait) {
+    final until = DateTime.now().add(wait);
+    final next = _nextSlot[host];
+    if (next == null || next.isBefore(until)) _nextSlot[host] = until;
   }
 
   Future<Uint8List> _fetch(
@@ -195,7 +239,7 @@ class NetClient {
       }
       final request = http.Request('GET', current)
         ..followRedirects = false
-        ..headers['User-Agent'] = userAgent
+        ..headers['User-Agent'] = userAgentFor(current.host)
         ..headers['Accept'] = accept;
       final response = await _inner.send(request);
       final status = response.statusCode;
@@ -310,7 +354,7 @@ class NetClient {
       await _waitTurn(current.host.toLowerCase());
       final request = http.Request('GET', current)
         ..followRedirects = false
-        ..headers['User-Agent'] = userAgent
+        ..headers['User-Agent'] = userAgentFor(current.host)
         ..headers['Accept'] = 'application/octet-stream';
       final response = await _inner.send(request).timeout(timeout);
       final status = response.statusCode;

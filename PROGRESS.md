@@ -12,6 +12,7 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
 **Stage 9 (simpler navigation) is merged** (2026-11-18) and released as **v1.2.0**.
 **Stage 10 (release checklist) is merged** (2026-11-19). **v1.3.0 was released** on 2026-12-03 (owner said "release it"); its database is saved as a test fixture.
 **Stage 11 (faster imports, matching later, fit every phone, genres, in-app updates) is merged** (2026-12-03). **v1.4.0 was released** on 2026-12-04 (owner said "release it"); its database is saved as a test fixture.
+**Stage 12 (your requests of 4 December)** is in progress.
 
 ## Done
 - **Proposal:** structure, packages and tech choices, written up in SPEC.md §13.
@@ -144,6 +145,15 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
   - "Match uncategorised titles" leaves titles you filled in yourself alone;
   - an update can't be started twice, and turning Offline mode on stops a download.
 
+- **Stage 12, your requests of 4 December:**
+  - **Matching in the background:** "Match them" no longer holds you on one page. A slim bar at the top of the home screen shows "Finding details · 120 of 850"; tap it for details, or to review the ones that need you.
+  - **Why it was slow:** Wikipedia (used for most lookups) limits apps that don't say who they are to about 500 requests an hour. Lookups to Wikipedia and Wikidata now carry the app's version and GitHub page, as Wikimedia asks. And when a service says "slow down", every lookup waits for it instead of each one retrying.
+  - **Import:** a plain "Paste your list here" box, with the examples explained underneath. While it works, the titles appear with their covers. "Skip the rest" saves the rest and finishes them in the background.
+  - **Search:** one search bar (the grey one steps aside). It searches what's on your lists; if nothing matches, **Add "The Boys" to Series** looks it up and adds it.
+  - **Links:** Facebook, Instagram and BitChute links get their title and picture from the page when the site allows it; X posts get their text and author. Links saved as "Link from facebook.com" are tried again in the background.
+  - **Slate blue** is the new default look. Plain white, dark, AMOLED black and "follow the phone" are in More → Appearance.
+  - **Edit screen:** the main fields first; director/author, link, where to watch, people, tags and diary are under **More details**.
+
 ## Next
 - Ideas for later, only if you want them: QR pairing for sync, iPhone widget and share sheet (needs a paid Apple account to be practical), more lookup sources.
 
@@ -168,6 +178,10 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
 - [ ] Optional: tell Claude which iPhone and iOS version you have, and whether you use a Mac or a Windows PC, so the README can lead with the right sideloading tool.
 
 ## Decisions made
+- **2026-12-04 Wikipedia/Wikidata User-Agent** (owner chose "app name + repo link"): they get `WatchedLedger/<version> (https://github.com/Obamna1234/WatchedLedger)`, everything else still just `WatchedLedger`. Wikimedia limits unidentified apps to ~500 requests an hour, which made matching 850 titles crawl. The trade-off: Wikipedia could tell these lookups come from your app.
+- **2026-12-04 Link previews** (owner chose "fetch from the site"): Facebook, Instagram and BitChute pages are opened without cookies, tracking parameters removed, and their preview tags read; X uses its public oEmbed. Only when you add such a link, or a background retry every few days for a "Link from …" item.
+- **2026-12-04 Slate blue default theme** (owner's choice); stored as a new theme value at the end of the list.
+- **2026-12-04 Simpler:** the owner picked the Edit screen as the part that felt like too much; the bottom bar, More page and Add sheet stay as they are.
 - **2026-12-03 In-app updates** (owner chose "check, then download"): a daily GitHub check on Wi-Fi (switchable off, never in Offline mode) and a download only when you tap Update. New Android permission `REQUEST_INSTALL_PACKAGES`, only to hand the checked file to Android's installer. Listed on the privacy page and in PRIVACY.md.
 - **2026-12-03 Genres:** movies and series follow the lookup source's order for the main genre, and keep the rest as extra genres (the existing `extra_genres` column, so no database change).
 - **2026-12-03 Signing key only for main and releases** (owner's security fix). Before this, every branch build received the 4 signing secrets (`secrets: inherit` in ci.yml). Now:

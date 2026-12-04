@@ -21,7 +21,8 @@ Future<void> openNewItemEditor(
 
 /// Adds a pasted or shared link: title, channel and thumbnail from the
 /// site when it offers them (YouTube, Vimeo, TikTok, Dailymotion, Spotify,
-/// SoundCloud). Otherwise (Facebook, Instagram, other sites, offline) it is
+/// SoundCloud, X, and Facebook, Instagram or BitChute when their page
+/// allows it). Otherwise (other sites, a sign-in wall, offline) it is
 /// saved with the link and the Edit screen opens to type the title.
 /// Returns true if something was added.
 Future<bool> addLinkItem(

@@ -4,6 +4,7 @@ import '../data/covers/cover_cache.dart';
 import '../data/db/database.dart';
 import '../data/lookup/background_matcher.dart';
 import '../data/lookup/lookup_service.dart';
+import '../data/lookup/match_queue.dart';
 import 'lock/app_lock.dart';
 import 'net/net_client.dart';
 import 'reminders.dart';
@@ -22,6 +23,7 @@ class AppScope extends InheritedWidget {
     required this.covers,
     required this.network,
     this.matcher,
+    this.matchQueue,
     this.lock,
     this.reminders,
     this.updater,
@@ -38,6 +40,10 @@ class AppScope extends InheritedWidget {
 
   /// Matches titles saved as typed once lookups are possible (null in tests).
   final BackgroundMatcher? matcher;
+
+  /// "Match uncategorised titles" running in the background (null in
+  /// tests; the Match page then makes its own).
+  final MatchQueue? matchQueue;
 
   /// Optional PIN / biometric lock (null in tests).
   final AppLock? lock;
@@ -68,6 +74,7 @@ class AppScope extends InheritedWidget {
       covers != oldWidget.covers ||
       network != oldWidget.network ||
       matcher != oldWidget.matcher ||
+      matchQueue != oldWidget.matchQueue ||
       lock != oldWidget.lock ||
       reminders != oldWidget.reminders ||
       updater != oldWidget.updater ||

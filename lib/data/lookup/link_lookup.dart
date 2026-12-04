@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../core/net/net_client.dart';
 import '../../core/sanitise.dart';
 import '../models.dart';
@@ -8,8 +10,12 @@ import 'json_read.dart';
 /// title, channel and thumbnail. Only the link itself is sent, only to the
 /// site it points to, and no account or key is involved.
 ///
-/// Facebook and Instagram need a developer account for this, so their links
-/// are kept but the title has to be typed.
+/// Facebook, Instagram and BitChute have no keyless oEmbed, so their page
+/// is opened (like a browser would, without cookies) and its preview tags
+/// read: the same title and picture a chat app shows for the link. They
+/// often answer with a sign-in page instead; then the link is kept and the
+/// title typed. X (Twitter) uses its public oEmbed: the post's text and
+/// author, no picture.
 class LinkLookup {
   LinkLookup(this.net);
   final NetClient net;
@@ -52,8 +58,50 @@ class LinkLookup {
     if (_on(link, 'reddit.com') || _on(link, 'redd.it')) {
       return Uri.https('www.reddit.com', '/oembed', {'url': url});
     }
+    if (_on(link, 'x.com') || _on(link, 'twitter.com')) {
+      return Uri.https('publish.twitter.com', '/oembed',
+          {'url': url, 'omit_script': '1', 'dnt': 'true'});
+    }
     return null;
   }
+
+  /// Sites whose own page is read for its preview tags (no oEmbed without
+  /// an account). Returns the page to open, or null.
+  static Uri? previewPageFor(Uri link) {
+    if (link.scheme != 'https' || link.hasPort) return null;
+    final h = link.host.toLowerCase();
+    const pages = {
+      'facebook.com', 'www.facebook.com', 'm.facebook.com',
+      'web.facebook.com', 'fb.watch', 'www.fb.watch',
+      'instagram.com', 'www.instagram.com',
+      'bitchute.com', 'www.bitchute.com', 'old.bitchute.com',
+    };
+    if (!pages.contains(h)) return null;
+    // Only the page itself: no tracking parameters sent back to the site.
+    return Uri(
+      scheme: 'https',
+      host: h,
+      path: link.path,
+      queryParameters: _keepQuery(link),
+    );
+  }
+
+  /// Facebook's watch pages need "v"; everything else drops its query.
+  static Map<String, String>? _keepQuery(Uri link) {
+    final v = link.queryParameters['v'];
+    final story = link.queryParameters['story_fbid'];
+    final id = link.queryParameters['id'];
+    final keep = {
+      'v': ?v,
+      'story_fbid': ?story,
+      if (story != null) 'id': ?id,
+    };
+    return keep.isEmpty ? null : keep;
+  }
+
+  /// Largest page read for preview tags. They sit in the page's head, but
+  /// Facebook puts a lot before them.
+  static const int maxPageBytes = 3 * 1024 * 1024;
 
   /// Which list a link belongs on, if it's obvious.
   static MediaCategory? categoryFor(Uri link) {
@@ -81,7 +129,10 @@ class LinkLookup {
   /// supported or has nothing. Throws [OfflineException] when offline.
   Future<LookupCandidate?> lookup(Uri link) async {
     final endpoint = endpointFor(link);
-    if (endpoint == null) return null;
+    if (endpoint == null) {
+      final page = previewPageFor(link);
+      return page == null ? null : _fromPage(link, page);
+    }
     final Object? json;
     try {
       json = await net.getJson(endpoint);
@@ -91,11 +142,12 @@ class LinkLookup {
       return null; // private / removed video, or site trouble
     }
     final m = asMap(json);
-    final title = str(m, 'title');
+    // X's oEmbed has no title: the post's text is in its HTML.
+    final title = str(m, 'title') ?? _postText(m?['html']);
     if (title == null || cleanTitle(title).isEmpty) return null;
     final thumb = m?['thumbnail_url'];
     return LookupCandidate(
-      title: cleanTitle(title),
+      title: shortTitle(title),
       creator: str(m, 'author_name'),
       coverUrl: thumb is String ? safeImageUrl(thumb) : null,
       source: 'link',
@@ -103,4 +155,175 @@ class LinkLookup {
       link: link.toString(),
     );
   }
+
+  Future<LookupCandidate?> _fromPage(Uri link, Uri page) async {
+    final String html;
+    try {
+      final bytes = await net.getBytes(page,
+          maxBytes: maxPageBytes, accept: 'text/html');
+      html = utf8.decode(bytes, allowMalformed: true);
+    } on OfflineException {
+      rethrow;
+    } catch (_) {
+      return null; // blocked, sign-in wall elsewhere, removed, too big
+    }
+    final preview = readPreview(html, site: _siteOf(link));
+    if (preview == null) return null;
+    return LookupCandidate(
+      title: preview.title,
+      creator: preview.creator,
+      coverUrl: preview.image,
+      source: 'link',
+      sourceId: link.toString(),
+      link: link.toString(),
+    );
+  }
+
+  static String _siteOf(Uri link) {
+    if (_on(link, 'instagram.com')) return 'instagram';
+    if (_on(link, 'bitchute.com')) return 'bitchute';
+    return 'facebook';
+  }
+
+  /// Titles longer than this (a whole caption) are cut at a word.
+  static const int maxLinkTitle = 100;
+
+  static String shortTitle(String raw) {
+    final t = cleanTitle(raw.replaceAll(RegExp(r'\s+'), ' '));
+    if (t.length <= maxLinkTitle) return t;
+    final cut = t.substring(0, maxLinkTitle);
+    final space = cut.lastIndexOf(' ');
+    return '${(space > 40 ? cut.substring(0, space) : cut).trim()}\u2026';
+  }
+
+  /// The text of an X post from its oEmbed HTML (the first paragraph).
+  static String? _postText(Object? html) {
+    if (html is! String || html.length > 20000) return null;
+    final p = RegExp(r'<p[^>]*>([\s\S]*?)</p>').firstMatch(html)?.group(1);
+    if (p == null) return null;
+    final text = decodeEntities(p
+        .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), ' ')
+        .replaceAll(RegExp(r'<[^>]*>'), ' '));
+    final t = cleanTitle(text.replaceAll(RegExp(r'\s+'), ' '));
+    return t.isEmpty ? null : t;
+  }
+
+  /// Reads a page's preview tags (Open Graph): title, picture and who
+  /// posted it. Null if it's a sign-in page or has none.
+  static LinkPreview? readPreview(String html, {required String site}) {
+    final head = html.length > maxPageBytes
+        ? html.substring(0, maxPageBytes)
+        : html;
+    final tags = <String, String>{};
+    for (final m in RegExp(r'<meta\b[^>]{0,2000}>', caseSensitive: false)
+        .allMatches(head)) {
+      final tag = m.group(0)!;
+      final key = _attr(tag, 'property') ?? _attr(tag, 'name');
+      final value = _attr(tag, 'content');
+      if (key == null || value == null) continue;
+      tags.putIfAbsent(key.toLowerCase(), () => decodeEntities(value));
+      if (tags.length > 200) break;
+    }
+    var title = tags['og:title'] ?? tags['twitter:title'];
+    final description = tags['og:description'] ?? tags['description'];
+    String? creator;
+    if (title == null) return null;
+    title = title.trim();
+
+    switch (site) {
+      case 'instagram':
+        // 'Name on Instagram: "caption"' or 'Name (@handle) • Instagram …'
+        final on = RegExp(r'^(.{1,80}?) on Instagram: [\u0022\u201c](.*)[\u0022\u201d]\s*$',
+                dotAll: true)
+            .firstMatch(title);
+        if (on != null) {
+          creator = on.group(1);
+          title = on.group(2)!.isEmpty ? 'Instagram post' : on.group(2)!;
+        } else {
+          final dot = RegExp(r'^(.{1,80}?)\s*[\u2022|]\s*Instagram')
+              .firstMatch(title);
+          if (dot != null) {
+            creator = dot.group(1);
+            final caption = description == null
+                ? null
+                : RegExp(r'[\u0022\u201c](.+)[\u0022\u201d]', dotAll: true)
+                    .firstMatch(description)
+                    ?.group(1);
+            title = caption ?? 'Instagram post';
+          }
+        }
+      case 'facebook':
+        title = title.replaceFirst(RegExp(r'\s*\|\s*Facebook\s*$'), '');
+        final by = RegExp(r'^(.*?)\s*\|\s*By\s+(.{1,80})$').firstMatch(title);
+        if (by != null) {
+          title = by.group(1)!;
+          creator = by.group(2);
+        }
+        if (title.isEmpty && description != null) title = description;
+      case 'bitchute':
+        title = title.replaceFirst(RegExp(r'\s*[-|]\s*BitChute\s*$'), '');
+    }
+    final t = shortTitle(title);
+    if (t.isEmpty || _signInPage.hasMatch(t)) return null;
+    return LinkPreview(
+      title: t,
+      creator: creator == null || cleanTitle(creator).isEmpty
+          ? null
+          : cleanText(creator, maxLength: 80),
+      image: safeImageUrl(tags['og:image'] ?? tags['twitter:image']),
+    );
+  }
+
+  /// What the sites show instead of the post when they want a sign-in.
+  static final RegExp _signInPage = RegExp(
+      r'^(?:facebook|instagram|bitchute|log ?in\b.*|sign ?up\b.*|'
+      r'log into facebook.*|error|page not found|content not found|'
+      r"this content isn't available.*)$",
+      caseSensitive: false);
+
+  static String? _attr(String tag, String name) {
+    final m = RegExp(
+      '\\b$name\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')',
+      caseSensitive: false,
+    ).firstMatch(tag);
+    if (m == null) return null;
+    return m.group(1) ?? m.group(2);
+  }
+
+  /// &amp; &quot; &#39; &#x1F600; and friends.
+  static String decodeEntities(String s) {
+    return s.replaceAllMapped(
+        RegExp(r'&(#x[0-9a-fA-F]{1,6}|#[0-9]{1,7}|[a-zA-Z]{2,8});'), (m) {
+      final e = m.group(1)!;
+      int? code;
+      if (e.startsWith('#x') || e.startsWith('#X')) {
+        code = int.tryParse(e.substring(2), radix: 16);
+      } else if (e.startsWith('#')) {
+        code = int.tryParse(e.substring(1));
+      } else {
+        return switch (e) {
+          'amp' => '&',
+          'quot' => '"',
+          'apos' => "'",
+          'lt' => '<',
+          'gt' => '>',
+          'nbsp' => ' ',
+          _ => m.group(0)!,
+        };
+      }
+      if (code == null || code <= 0 || code > 0x10FFFF ||
+          (code >= 0xD800 && code <= 0xDFFF)) {
+        return '';
+      }
+      return String.fromCharCode(code);
+    });
+  }
+}
+
+/// What a page's preview tags say about it.
+class LinkPreview {
+  const LinkPreview({required this.title, this.creator, this.image});
+  final String title;
+  final String? creator;
+  final String? image;
 }

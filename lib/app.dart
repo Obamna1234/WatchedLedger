@@ -12,6 +12,7 @@ import 'data/covers/cover_cache.dart';
 import 'data/db/database.dart';
 import 'data/lookup/background_matcher.dart';
 import 'data/lookup/lookup_service.dart';
+import 'data/lookup/match_queue.dart';
 import 'features/home/home_page.dart';
 import 'features/lock/lock_gate.dart';
 
@@ -25,6 +26,7 @@ class AppServices {
     required this.covers,
     required this.network,
     required this.matcher,
+    this.matchQueue,
     this.lock,
     this.reminders,
     this.updater,
@@ -37,6 +39,7 @@ class AppServices {
   final CoverCache covers;
   final NetworkStatus network;
   final BackgroundMatcher matcher;
+  final MatchQueue? matchQueue;
   final AppLock? lock;
   final ReminderService? reminders;
   final AppUpdater? updater;
@@ -61,8 +64,8 @@ class WatchedLedgerApp extends StatelessWidget {
           return MaterialApp(
             title: 'WatchedLedger',
             debugShowCheckedModeBanner: false,
-            theme: lightTheme(),
-            darkTheme: mode == AppThemeMode.amoled ? amoledTheme() : darkTheme(),
+            theme: mode.lightData(),
+            darkTheme: mode.darkData(),
             themeMode: mode.materialMode,
             home: const HomePage(),
             builder: services.lock == null
@@ -87,6 +90,7 @@ class WatchedLedgerApp extends StatelessWidget {
       covers: services.covers,
       network: services.network,
       matcher: services.matcher,
+      matchQueue: services.matchQueue,
       lock: services.lock,
       reminders: services.reminders,
       updater: services.updater,

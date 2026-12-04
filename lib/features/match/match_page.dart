@@ -1,15 +1,10 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 
 import '../../core/app_scope.dart';
-import '../../core/net/net_client.dart';
 import '../../core/sanitise.dart';
-import '../../data/db/database.dart';
-import '../../data/lookup/batch.dart';
-import '../../data/lookup/candidate.dart';
-import '../../data/lookup/lookup_service.dart';
+import '../../data/lookup/match_queue.dart';
 import '../../data/models.dart';
 import '../lookup/lookup_sheet.dart';
 
@@ -18,149 +13,71 @@ import '../lookup/lookup_sheet.dart';
 /// matches are filed straight away; the rest are listed so you can pick the
 /// right one, save it as it is, or just leave it.
 ///
+/// The work runs in the background ([MatchQueue]): you can leave this page
+/// and keep using the app; a bar at the top of the home screen shows how
+/// far it has got and brings you back here.
+///
 /// With [itemIds], only those items (from "select several → Look up").
+/// With [start] false, it only shows the job already running or finished.
 class MatchPage extends StatefulWidget {
-  const MatchPage({super.key, this.itemIds});
+  const MatchPage({super.key, this.itemIds, this.start = true});
 
   final List<int>? itemIds;
+  final bool start;
 
   @override
   State<MatchPage> createState() => _MatchPageState();
 }
 
-class _Pending {
-  _Pending(this.item, this.result);
-  MediaItem item;
-  final LookupResult? result;
-}
-
-enum _Phase { loading, lookingUp, review }
-
 class _MatchPageState extends State<MatchPage> {
-  _Phase _phase = _Phase.loading;
-  List<MediaItem> _items = const [];
-  final List<_Pending> _pending = [];
-  int _done = 0;
-  int _filed = 0;
-  bool _stop = false;
-  String? _note;
-  bool _started = false;
+  MatchQueue? _queue;
+  MatchQueue? _own; // screen tests run without the app's queue
+  bool _loading = true;
+
+  MatchQueue get queue => _queue!;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    unawaited(_start());
-  }
-
-  Future<void> _start() async {
+    if (_queue != null) return;
     final scope = AppScope.of(context);
-    final ids = widget.itemIds;
-    final all = ids == null
-        ? await scope.db.itemsToMatch()
-        : [
-            for (final id in ids) ?await scope.db.itemById(id),
-          ];
-    if (!mounted) return;
-    _items = [
-      for (final i in all)
-        if (scope.isVisible(i) && i.category != MediaCategory.video) i,
-    ];
-    if (_items.isEmpty) {
-      setState(() => _phase = _Phase.review);
-      return;
-    }
-
-    final settings = scope.settings;
-    if (settings.offlineMode) {
-      _note = 'Offline mode is on. Turn it off in More to look these up.';
-    } else if (!settings.lookupsEnabled) {
-      _note = 'Lookups are off. Turn on "Look up titles automatically" in '
-          'More to match these.';
-    } else if (!scope.net.mayUse(NetPurpose.lookup)) {
-      _note = "You're on mobile data. Connect to Wi-Fi, or allow lookups on "
-          'mobile data in More, to match these.';
-    }
-    if (_note != null) {
-      setState(() {
-        _pending.addAll([for (final i in _items) _Pending(i, null)]);
-        _phase = _Phase.review;
-      });
-      return;
-    }
-
-    setState(() => _phase = _Phase.lookingUp);
-    var offline = false;
-    await runInParallel<MediaItem>(
-      _items,
-      stop: () => _stop || offline || !mounted,
-      (item) async {
-        final query = item.typedTitle ?? item.title;
-        LookupResult? result;
-        try {
-          result = await scope.lookup.search(query, item.category);
-          final pick =
-              LookupService.confidentMatch(query, result.candidates);
-          if (pick != null) {
-            final detailed = await scope.lookup.details(pick);
-            if (await _apply(item.id, detailed,
-                unchangedSince: item.updatedAt)) {
-              _filed++;
-              result = null;
-            }
-          }
-        } on OfflineException {
-          offline = true;
-          return;
-        } catch (_) {
-          // Unreachable or broken answer: listed below to try by hand.
-        }
-        if (result != null || !_filedId(item.id)) {
-          _pending.add(_Pending(item, result));
-        }
-        if (mounted) setState(() => _done++);
-      },
-    );
-    if (!mounted) return;
-    // Anything not reached (stopped, or the connection went) is listed too.
-    final seen = {for (final p in _pending) p.item.id, ..._filedIds};
-    for (final i in _items) {
-      if (!seen.contains(i.id)) _pending.add(_Pending(i, null));
-    }
-    _pending.sort((a, b) => a.item.sortTitle.compareTo(b.item.sortTitle));
-    setState(() => _phase = _Phase.review);
+    _queue = scope.matchQueue ??
+        (_own = MatchQueue(
+          db: scope.db,
+          lookup: scope.lookup,
+          covers: scope.covers,
+          net: scope.net,
+          settings: scope.settings,
+        ));
+    unawaited(_begin());
   }
 
-  final Set<int> _filedIds = {};
-  bool _filedId(int id) => _filedIds.contains(id);
-
-  /// Saves [c] onto the item. Automatic matches ([unchangedSince] given)
-  /// are skipped if the item was edited meanwhile, so nothing you typed in
-  /// while this ran is overwritten.
-  Future<bool> _apply(int id, LookupCandidate c,
-      {DateTime? unchangedSince}) async {
-    final db = AppScope.of(context).db;
-    final fresh = await db.itemById(id);
-    if (fresh == null) return false;
-    if (unchangedSince != null && fresh.updatedAt != unchangedSince) {
-      return false;
-    }
-    final updated = applyCandidate(fresh, c, DateTime.now())
-        .copyWith(typedTitle: Value(fresh.typedTitle ?? fresh.title));
-    await db.updateItem(updated);
-    _filedIds.add(id);
-    final cover = c.coverUrl;
-    if (cover != null && mounted) {
-      final covers = AppScope.of(context).covers;
-      unawaited(covers.ensure(cover).then((name) async {
-        if (name != null) await db.setCoverFile(id, name);
-      }));
-    }
-    return true;
+  @override
+  void dispose() {
+    _own?.stop();
+    super.dispose();
   }
 
-  Future<void> _fix(_Pending p) async {
+  Future<void> _begin() async {
+    final scope = AppScope.of(context);
+    if (widget.start && !queue.running) {
+      final ids = widget.itemIds;
+      final all = ids == null
+          ? await scope.db.itemsToMatch()
+          : [
+              for (final id in ids) ?await scope.db.itemById(id),
+            ];
+      if (!mounted) return;
+      final items = [
+        for (final i in all)
+          if (scope.isVisible(i)) i,
+      ];
+      unawaited(queue.start(items));
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _fix(MatchNeeded p) async {
     final scope = AppScope.of(context);
     final choice = await showLookupSheet(
       context,
@@ -173,7 +90,7 @@ class _MatchPageState extends State<MatchPage> {
       case PickedCandidate(:final candidate):
         final detailed = await scope.lookup.details(candidate);
         if (!mounted) return;
-        await _apply(p.item.id, detailed);
+        await queue.apply(p.item.id, detailed);
       case SaveAsTyped(:final text):
         final title = tidyTitleCase(text);
         final fresh = await scope.db.itemById(p.item.id);
@@ -184,7 +101,7 @@ class _MatchPageState extends State<MatchPage> {
           updatedAt: DateTime.now(),
         ));
     }
-    if (mounted) setState(() => _pending.remove(p));
+    queue.resolved(p);
   }
 
   /// Gives the titles still listed tidy capitals ("a bronx tale" →
@@ -192,7 +109,7 @@ class _MatchPageState extends State<MatchPage> {
   Future<void> _tidyRest() async {
     final db = AppScope.of(context).db;
     var changed = 0;
-    for (final p in _pending) {
+    for (final p in queue.needYou) {
       final fresh = await db.itemById(p.item.id);
       if (fresh == null) continue;
       final tidy = tidyTitleCase(fresh.title);
@@ -202,8 +119,8 @@ class _MatchPageState extends State<MatchPage> {
       p.item = updated;
       changed++;
     }
+    queue.refresh();
     if (!mounted) return;
-    setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(changed == 0
             ? 'Nothing needed tidying.'
@@ -212,21 +129,25 @@ class _MatchPageState extends State<MatchPage> {
 
   @override
   Widget build(BuildContext context) {
-    return switch (_phase) {
-      _Phase.loading => Scaffold(
-          appBar: AppBar(title: const Text('Match titles')),
-          body: const Center(child: CircularProgressIndicator()),
-        ),
-      _Phase.lookingUp => _progress(context),
-      _Phase.review => _review(context),
-    };
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Match titles')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    return ListenableBuilder(
+      listenable: queue,
+      builder: (context, _) =>
+          queue.running ? _progress(context) : _review(context),
+    );
   }
 
   Widget _progress(BuildContext context) {
     final theme = Theme.of(context);
-    final total = _items.length;
+    final total = queue.total;
+    final done = queue.done;
     return Scaffold(
-      appBar: AppBar(title: const Text('Looking up titles')),
+      appBar: AppBar(title: const Text('Finding details')),
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -234,15 +155,32 @@ class _MatchPageState extends State<MatchPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                LinearProgressIndicator(value: total == 0 ? null : _done / total),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    minHeight: 8,
+                    value: total == 0 || done == 0 ? null : done / total,
+                  ),
+                ),
                 const SizedBox(height: 16),
-                Text('$_done of $total', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 8),
-                Text('Filed so far: $_filed',
+                Text('$done of $total', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 4),
+                Text('${queue.filed} filed so far',
                     style: theme.textTheme.bodyMedium),
                 const SizedBox(height: 24),
+                Text(
+                  'This carries on while you use the rest of the app.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  child: const Text('Keep using the app'),
+                ),
+                const SizedBox(height: 8),
                 TextButton(
-                  onPressed: () => _stop = true,
+                  onPressed: queue.stop,
                   child: const Text('Stop here'),
                 ),
               ],
@@ -255,13 +193,16 @@ class _MatchPageState extends State<MatchPage> {
 
   Widget _review(BuildContext context) {
     final theme = Theme.of(context);
-    final header = _items.isEmpty
+    final pending = queue.needYou;
+    final note = queue.note;
+    final header = queue.total == 0 && pending.isEmpty
         ? 'Nothing to match: every title has its details.'
-        : _note ??
-            (_pending.isEmpty
-                ? 'All done. $_filed titles were matched and filed.'
-                : '$_filed matched and filed. ${_pending.length} need you: '
-                    'tap one to pick the right match, or leave it as it is.');
+        : note ??
+            (pending.isEmpty
+                ? 'All done. ${queue.filed} titles were matched and filed.'
+                : '${queue.filed} matched and filed. ${pending.length} need '
+                    'you: tap one to pick the right match, or leave it as '
+                    'it is.');
     return Scaffold(
       appBar: AppBar(title: const Text('Match titles')),
       body: SafeArea(
@@ -273,9 +214,9 @@ class _MatchPageState extends State<MatchPage> {
             ),
             Expanded(
               child: ListView.builder(
-                itemCount: _pending.length,
+                itemCount: pending.length,
                 itemBuilder: (context, i) {
-                  final p = _pending[i];
+                  final p = pending[i];
                   final n = p.result?.candidates.length ?? 0;
                   return ListTile(
                     leading: Icon(p.item.category.icon),
@@ -286,12 +227,12 @@ class _MatchPageState extends State<MatchPage> {
                             ? 'No matches found. Tap to search differently'
                             : '$n possible matches. Tap to choose'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: _note == null ? () => _fix(p) : null,
+                    onTap: note == null ? () => _fix(p) : null,
                   );
                 },
               ),
             ),
-            if (_pending.isNotEmpty)
+            if (pending.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: Wrap(
@@ -305,7 +246,10 @@ class _MatchPageState extends State<MatchPage> {
                       label: const Text('Tidy capital letters'),
                     ),
                     FilledButton(
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: () {
+                        queue.clear();
+                        Navigator.of(context).maybePop();
+                      },
                       child: const Text('Done'),
                     ),
                   ],

@@ -1,9 +1,12 @@
+import 'package:drift/drift.dart' show Value;
+
 import '../../core/net/net_client.dart';
 import '../../core/settings.dart';
 import '../covers/cover_cache.dart';
 import '../db/database.dart';
 import '../models.dart';
 import 'candidate.dart';
+import 'link_lookup.dart';
 import 'lookup_service.dart';
 
 /// "Match later": when the connection allows it (e.g. back on Wi-Fi), looks
@@ -19,6 +22,7 @@ class BackgroundMatcher {
     required this.covers,
     required this.net,
     required this.settings,
+    this.paused,
   });
 
   final AppDatabase db;
@@ -26,6 +30,10 @@ class BackgroundMatcher {
   final CoverCache covers;
   final NetClient net;
   final SettingsController settings;
+
+  /// True while "Match uncategorised titles" is running in the background,
+  /// so the two never look up the same titles at once.
+  final bool Function()? paused;
 
   static const Duration retryAfter = Duration(days: 3);
 
@@ -37,6 +45,7 @@ class BackgroundMatcher {
     _running = true;
     try {
       await _matchUnmatched(now ?? DateTime.now());
+      await _previewLinks(now ?? DateTime.now());
       await _downloadCovers();
     } finally {
       _running = false;
@@ -47,7 +56,7 @@ class BackgroundMatcher {
     if (!settings.lookupsEnabled || !net.mayUse(NetPurpose.lookup)) return;
     final pending = await db.unmatchedToRetry(now.subtract(retryAfter));
     for (final item in pending) {
-      if (!net.mayUse(NetPurpose.lookup)) return;
+      if (!net.mayUse(NetPurpose.lookup) || (paused?.call() ?? false)) return;
       await db.markLookupAttempt(item.id, now);
       final query = item.typedTitle ?? item.title;
       final LookupResult result;
@@ -65,6 +74,37 @@ class BackgroundMatcher {
       final fresh = await db.itemById(item.id);
       if (fresh == null || fresh.matchState != MatchState.unmatched) continue;
       await db.updateItem(applyCandidate(fresh, detailed, DateTime.now()));
+    }
+  }
+
+  /// Links saved as "Link from facebook.com" (offline, or the site said
+  /// no): try again for a title and picture, every few days at most.
+  Future<void> _previewLinks(DateTime now) async {
+    if (!settings.lookupsEnabled || !net.mayUse(NetPurpose.lookup)) return;
+    final links = LinkLookup(net);
+    for (final item in await db.linksToPreview(now.subtract(retryAfter))) {
+      if (!net.mayUse(NetPurpose.lookup)) return;
+      final link = Uri.tryParse(item.link ?? '');
+      if (link == null) continue;
+      await db.markLookupAttempt(item.id, now);
+      final LookupCandidate? found;
+      try {
+        found = await links.lookup(link);
+      } on OfflineException {
+        return;
+      } catch (_) {
+        continue;
+      }
+      if (found == null) continue;
+      final fresh = await db.itemById(item.id);
+      // Only if it still has the placeholder title you didn't change.
+      if (fresh == null || fresh.title != item.title) continue;
+      await db.updateItem(fresh.copyWith(
+        title: found.title,
+        creator: Value(fresh.creator ?? found.creator),
+        coverUrl: Value(found.coverUrl),
+        updatedAt: DateTime.now(),
+      ));
     }
   }
 
