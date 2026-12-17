@@ -1,0 +1,88 @@
+--------- beginning of main
+         1797549691.944  5884  5963 I flutter : The Dart VM service is listening on http://127.0.0.1:42305/NjoSWKvbZJU=/
+         1797549692.125  5884  5954 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+         1797549694.959  5884  5884 I flutter : 00:00 +0: demo
+         1797549697.403  5884  5884 I flutter : MARK|~tap 610 1341
+         1797549699.236  5884  5884 I flutter : MARK|~tap 650 1383
+         1797549699.383  5884  5884 I flutter : MARK|~wait
+         1797549699.573  5884  5884 I flutter : MARK|~go
+         1797549701.051  5884  5884 I flutter : MARK|~tap 360 571
+         1797549703.203  5884  5884 I flutter : MARK|~tap 610 1341
+         1797549705.103  5884  5884 I flutter : MARK|~tap 650 1383
+         1797549705.245  5884  5884 I flutter : MARK|~wait
+         1797549705.445  5884  5884 I flutter : MARK|~go
+         1797549706.819  5884  5884 I flutter : MARK|~tap 360 571
+         1797549708.904  5884  5884 I flutter : MARK|~tap 610 1341
+         1797549711.253  5884  5884 I flutter : MARK|~tap 650 1383
+         1797549711.390  5884  5884 I flutter : MARK|~wait
+         1797549711.573  5884  5884 I flutter : MARK|~go
+         1797549713.852  5884  5884 I flutter : MARK|start
+         1797549716.410  5884  5884 I flutter : MARK|Tap Add and type a title. It is looked up for you.
+         1797549716.620  5884  5884 I flutter : MARK|~tap 610 1341
+         1797549719.020  5884  5884 I flutter : MARK|~tap 650 1383
+         1797549719.152  5884  5884 I flutter : MARK|~wait
+         1797549719.356  5884  5884 I flutter : MARK|~go
+         1797549720.819  5884  5884 I flutter : MARK|Typo? "Did you mean...?" fixes it.
+         1797549721.121  5884  5884 I flutter : MARK|~tap 610 1341
+         1797549724.286  5884  5884 I flutter : MARK|~tap 650 1383
+         1797549724.488  5884  5884 I flutter : MARK|~wait
+         1797549724.747  5884  5884 I flutter : MARK|~go
+         1797549726.180  5884  5884 I flutter : MARK|~tap 409 553
+         1797549728.069  5884  5884 I flutter : MARK|Tap the name at the top to switch lists. New: Games.
+         1797549728.070  5884  5884 I flutter : MARK|~tap 218 134
+         1797549728.774  5884  5884 I flutter : MARK|~tap 395 1352
+         1797549729.824  5884  5884 I flutter : MARK|~tap 610 1341
+         1797549732.204  5884  5884 I flutter : MARK|~tap 650 1383
+         1797549732.353  5884  5884 I flutter : MARK|~wait
+         1797549732.583  5884  5884 I flutter : MARK|~go
+         1797549734.036  5884  5884 I flutter : MARK|Paste a YouTube or social link. It fills itself in.
+         1797549734.036  5884  5884 I flutter : MARK|~tap 213 134
+         1797549734.793  5884  5884 I flutter : MARK|~tap 395 1478
+         1797549735.807  5884  5884 I flutter : MARK|~tap 610 1341
+         1797549743.903  5884  5884 I flutter : MARK|~tap 650 1383
+         1797549744.056  5884  5884 I flutter : MARK|~wait
+         1797549744.238  5884  5884 I flutter : MARK|~go
+         1797549745.686  5884  5884 I flutter : MARK|Tick a whole season or single episodes.
+         1797549745.686  5884  5884 I flutter : MARK|~tap 212 134
+         1797549746.440  5884  5884 I flutter : MARK|~tap 395 848
+         1797549747.424  5884  5884 I flutter : MARK|~tap 610 1341
+         1797549749.953  5884  5884 I flutter : MARK|~tap 650 1383
+         1797549750.123  5884  5884 I flutter : MARK|~wait
+         1797549750.924  5884  5884 I flutter : MARK|~go
+         1797549752.331  5884  5884 I flutter : MARK|~tap 409 553
+         1797549754.628  5884  5884 I flutter : MARK|~tap 353 509
+         1797549756.090  5884  5884 I flutter : MARK|~tap 376 1142
+         1797549756.772  5884  5884 I flutter : MARK|~tap 611 491
+         1797549758.248  5884  5884 I flutter : MARK|~tap 49 134
+         1797549759.003  5884  5884 I flutter : MARK|~tap 664 134
+         1797549765.702  5884  5884 I flutter : MARK|Swipe right to tick it off. Undo is always there.
+         1797549765.703  5884  5884 I flutter : MARK|~tap 202 134
+         1797549766.445  5884  5884 I flutter : MARK|~tap 395 722
+         1797549767.470  5884  5884 I flutter : MARK|~swipe 353 642
+         1797549769.763  5884  5884 I flutter : MARK|~tap 530 239
+         1797549771.009  5884  5884 I flutter : MARK|Tap it to rate it and say where you watched it.
+         1797549771.337  5884  5884 I flutter : MARK|~tap 353 509
+         1797549772.253  5884  5884 I flutter : MARK|~tap 406 1065
+         1797549778.203  5884  5884 I flutter : Bad state: No element
+         1797549778.203  5884  5884 I flutter : #0      Iterable.single (dart:core/iterable.dart:694)
+         1797549778.203  5884  5884 I flutter : #1      WidgetController.element (package:flutter_test/src/controller.dart:888)
+         1797549778.203  5884  5884 I flutter : #2      WidgetController.dragUntilVisible.<anonymous closure> (package:flutter_test/src/controller.dart:2489)
+         1797549778.203  5884  5884 I flutter : <asynchronous suspension>
+         1797549778.203  5884  5884 I flutter : #3      TestAsyncUtils.guard.<anonymous closure> (package:flutter_test/src/test_async_utils.dart:130)
+         1797549778.203  5884  5884 I flutter : <asynchronous suspension>
+         1797549778.203  5884  5884 I flutter : #4      scrollTo (file:///home/runner/work/WatchedLedger/WatchedLedger/integration_test/demo_test.dart:143)
+         1797549778.203  5884  5884 I flutter : <asynchronous suspension>
+         1797549778.203  5884  5884 I flutter : #5      main.<anonymous closure> (file:///home/runner/work/WatchedLedger/WatchedLedger/integration_test/demo_test.dart:215)
+         1797549778.203  5884  5884 I flutter : <asynchronous suspension>
+         1797549778.203  5884  5884 I flutter : #6      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192)
+         1797549778.203  5884  5884 I flutter : <asynchronous suspension>
+         1797549778.203  5884  5884 I flutter : #7      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953)
+         1797549778.203  5884  5884 I flutter : <asynchronous suspension>
+         1797549778.203  5884  5884 I flutter : #8      TestWidgetsFlutterBinding._createTestCompletionHandler.<anonymous closure> (package:flutter_test/src/binding.dart:1707)
+         1797549778.203  5884  5884 I flutter : <asynchronous suspension>
+         1797549778.204  5884  5884 I flutter : 01:23 +0: demo [E]
+         1797549778.204  5884  5884 I flutter :   Test failed. See exception logs above.
+         1797549778.204  5884  5884 I flutter :   The test description was: demo
+         1797549778.204  5884  5884 I flutter :   
+         1797549778.206  5884  5884 I flutter : 01:23 +0 -1: (tearDownAll)
+         1797549778.208  5884  5884 I flutter : 01:23 +1 -1: Some tests failed.
