@@ -39,12 +39,18 @@ void main() {
     await db.addItem(
         category: MediaCategory.movie,
         status: ListStatus.todo,
+        // Already confirmed: no version looks it up again, so what the
+        // internet says today can't change the library under test.
+        matchState: MatchState.manual,
         title: 'Heat',
         year: 1995,
         genre: 'Crime');
     final arrival = await db.addItem(
         category: MediaCategory.movie,
         status: ListStatus.todo,
+        // Already confirmed: no version looks it up again, so what the
+        // internet says today can't change the library under test.
+        matchState: MatchState.manual,
         title: 'Arrival',
         year: 2016);
     await db.setStatus(arrival, ListStatus.done);
@@ -53,6 +59,9 @@ void main() {
     final show = await db.addItem(
         category: MediaCategory.series,
         status: ListStatus.todo,
+        // Already confirmed: no version looks it up again, so what the
+        // internet says today can't change the library under test.
+        matchState: MatchState.manual,
         title: 'Severance');
     await db.updateItem((await byId(show))
         .copyWith(season: const Value(2), episode: const Value(4)));
