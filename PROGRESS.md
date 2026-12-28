@@ -160,6 +160,7 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
   - `pubspec.lock` is now committed, so every build, including signed releases, uses exactly the same package versions and checks each package's content hash. Before this, each build took whatever was newest that day: since 1.5.0 was built, 26 packages had moved on, including the database libraries.
   - The lock holds exactly the versions 1.5.0 was built with.
   - Flutter is pinned to exactly 3.47.9 in every workflow, and CI fails if one differs or if a different Flutter gets installed.
+  - Found while doing this: the `flutter create` step at the start of every build overwrote the lock file anyway. The build script now keeps the committed lock safe around that step, and every build checks the lock is exactly the committed one when it finishes.
   - New workflow **Make pubspec.lock**, for when a package is added or changed.
 
 ## Next

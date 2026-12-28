@@ -154,6 +154,8 @@ jobs:
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk "dist/WatchedLedger-$VERSION_NAME-test.apk"
 
+      - name: Built from the committed pubspec.lock
+        run: git diff --exit-code --stat -- pubspec.lock
       - if: env.UNSIGNED == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -240,6 +242,8 @@ jobs:
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk "dist/WatchedLedger-$VERSION_NAME.apk"
 
+      - name: Built from the committed pubspec.lock
+        run: git diff --exit-code --stat -- pubspec.lock
       - name: Check the signing certificate
         run: |
           set -euo pipefail
@@ -302,6 +306,8 @@ jobs:
             --dart-define=WL_VERSION="$VERSION_NAME" \
             --dart-define=WL_COMMIT="$COMMIT"
 
+      - name: Built from the committed pubspec.lock
+        run: git diff --exit-code --stat -- pubspec.lock
       - name: Package .ipa for sideloading
         run: |
           set -euo pipefail
