@@ -44,6 +44,13 @@ jobs:
             grep -E '^  [a-z_0-9]+:$|^    version:' pubspec.lock | paste - - | sed -E 's/^  ([a-z_0-9]+):\s+version: "?([^"]+)"?/\1 \2/'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Print the lock file (for copying exactly; it holds no secrets)
+        run: |
+          set -euo pipefail
+          echo "SHA256 $(sha256sum pubspec.lock | cut -d' ' -f1)"
+          echo '----- BEGIN PUBSPEC.LOCK BASE64 -----'
+          base64 -w 76 pubspec.lock
+          echo '----- END PUBSPEC.LOCK BASE64 -----'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pubspec-lock
