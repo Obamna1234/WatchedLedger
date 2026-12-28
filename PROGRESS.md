@@ -156,6 +156,8 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
 
 - **Security and privacy review for 1.5.0** (`docs/reviews/v1.5.0.md`, by a separate reviewer): one medium finding, fixed. Private titles could stay listed in the background match list after the app locked again; now they never show while private items are hidden. The nine small findings were fixed too (sign-in pages, tracking parameters, mobile data, a quick page reader and more), each with a test.
 
+- **Fix (29 December): a saved year is kept.** A title saved with its year but not yet matched (say "Heat", 1995) was looked up in the background as just "Heat", and could be filed under a different film of the same name (the 1972 one), overwriting your year. The background lookup and **Match them** now search with the year ("Heat 1995"); if only another year's film turns up, the title is left as you saved it. Found by the "Update keeps the library" device test; regression tests in `test/keep_typed_year_test.dart`.
+
 ## Next
 - Ideas for later, only if you want them: QR pairing for sync, iPhone widget and share sheet (needs a paid Apple account to be practical), more lookup sources.
 

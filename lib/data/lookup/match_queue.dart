@@ -116,7 +116,8 @@ class MatchQueue extends ChangeNotifier {
             settings.offlineMode ||
             !settings.lookupsEnabled,
         (item) async {
-          final query = item.typedTitle ?? item.title;
+          final query = LookupService.queryFor(
+              item.typedTitle ?? item.title, item.year);
           LookupResult? result;
           try {
             result = await lookup.search(query, item.category);

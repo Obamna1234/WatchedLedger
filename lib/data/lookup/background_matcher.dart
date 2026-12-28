@@ -58,7 +58,8 @@ class BackgroundMatcher {
     for (final item in pending) {
       if (!net.mayUse(NetPurpose.lookup) || (paused?.call() ?? false)) return;
       await db.markLookupAttempt(item.id, now);
-      final query = item.typedTitle ?? item.title;
+      final query =
+          LookupService.queryFor(item.typedTitle ?? item.title, item.year);
       final LookupResult result;
       try {
         result = await lookup.search(query, item.category);
