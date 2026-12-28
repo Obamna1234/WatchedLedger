@@ -35,6 +35,7 @@ You are building WatchedLedger, a private Flutter app for Android and iOS, distr
 - Never put literal invisible or bidi characters in source. Use `\uXXXX` escapes (analyzer warning `text_direction_code_point_in_literal`).
 - Running the project locally: `bash tool/bootstrap.sh`, then `flutter analyze && flutter test`.
 - `*.g.dart` files are generated and are not committed.
+- **Pinned builds (owner's security fix, 2026-12-29):** `pubspec.lock` is committed and every build runs `flutter pub get --enforce-lockfile` (exact versions and content hashes, or the build stops). Flutter is pinned to an exact version (`3.47.9`) in every workflow; CI fails if any workflow differs. To add or change a package: edit `pubspec.yaml` on the branch, run the **Make pubspec.lock** workflow on that branch, copy the lock from its log (checksum line included) and commit it. Never loosen the pins to get a build through.
 
 ### Data safety
 - Enums are persisted by index. **Only ever append new values.**
