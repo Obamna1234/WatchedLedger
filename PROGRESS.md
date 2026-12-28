@@ -162,6 +162,7 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
   - Flutter is pinned to exactly 3.47.9 in every workflow, and CI fails if one differs or if a different Flutter gets installed.
   - Found while doing this: the `flutter create` step at the start of every build overwrote the lock file anyway. The build script now keeps the committed lock safe around that step, and every build checks the lock is exactly the committed one when it finishes.
   - New workflow **Make pubspec.lock**, for when a package is added or changed.
+- **Fix (29 December): a saved year is kept.** A title saved with its year but not yet matched (say "Heat", 1995) was looked up in the background as just "Heat", and could be filed under a different film of the same name (the 1972 one), overwriting your year. The background lookup and **Match them** now search with the year ("Heat 1995"); if only another year's film turns up, the title is left as you saved it. Found by the "Update keeps the library" device test; regression tests in `test/keep_typed_year_test.dart`.
 
 ## Next
 - Ideas for later, only if you want them: QR pairing for sync, iPhone widget and share sheet (needs a paid Apple account to be practical), more lookup sources.

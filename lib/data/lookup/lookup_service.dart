@@ -244,6 +244,14 @@ class LookupService {
   /// The single result that is clearly what was typed, or null if the user
   /// should choose. Clear = the only exact title match (and the year matches
   /// when a year was typed).
+  /// The search for a title already on your lists: with its year when it
+  /// has one ("Heat 1995"), so a film of the same name from another year is
+  /// never filed in its place.
+  static String queryFor(String title, int? year) {
+    if (year == null || ParsedQuery.parse(title).year != null) return title;
+    return '$title $year';
+  }
+
   static LookupCandidate? confidentMatch(
       String raw, List<LookupCandidate> candidates) {
     final exact = _confident(raw, candidates);
