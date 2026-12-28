@@ -156,6 +156,12 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
 
 - **Security and privacy review for 1.5.0** (`docs/reviews/v1.5.0.md`, by a separate reviewer): one medium finding, fixed. Private titles could stay listed in the background match list after the app locked again; now they never show while private items are hidden. The nine small findings were fixed too (sign-in pages, tracking parameters, mobile data, a quick page reader and more), each with a test.
 
+- **Pinned builds (security fix, 29 December):**
+  - `pubspec.lock` is now committed, so every build, including signed releases, uses exactly the same package versions and checks each package's content hash. Before this, each build took whatever was newest that day: since 1.5.0 was built, 26 packages had moved on, including the database libraries.
+  - The lock holds exactly the versions 1.5.0 was built with.
+  - Flutter is pinned to exactly 3.47.9 in every workflow, and CI fails if one differs or if a different Flutter gets installed.
+  - Found while doing this: the `flutter create` step at the start of every build overwrote the lock file anyway. The build script now keeps the committed lock safe around that step, and every build checks the lock is exactly the committed one when it finishes.
+  - New workflow **Make pubspec.lock**, for when a package is added or changed.
 - **Fix (29 December): a saved year is kept.** A title saved with its year but not yet matched (say "Heat", 1995) was looked up in the background as just "Heat", and could be filed under a different film of the same name (the 1972 one), overwriting your year. The background lookup and **Match them** now search with the year ("Heat 1995"); if only another year's film turns up, the title is left as you saved it. Found by the "Update keeps the library" device test; regression tests in `test/keep_typed_year_test.dart`.
 
 ## Next
@@ -185,6 +191,7 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
 - [ ] Optional: tell Claude which iPhone and iOS version you have, and whether you use a Mac or a Windows PC, so the README can lead with the right sideloading tool.
 
 ## Decisions made
+- **2026-12-29 Locked packages and exact Flutter** (owner's security fix): the lock file starts from the 1.5.0 build's versions, not today's newest, so nothing changes that wasn't tested. Updates come only through pull requests that pass every test (Dependabot keeps opening them weekly).
 - **2026-12-04 Safety net** (owner's request, same kit as Sevbify): daily **Health check** of every outside service; monthly test build, device tests and update test (4th of each month, never signed or published); betas now also wait for every test on their exact commit; Dependabot, secret scanning, push protection and private vulnerability reporting confirmed on. The owner's guide is `claude/MAINTENANCE.md` in the claude.ai project, with ready messages 0 and A–G.
 - **2026-12-04 Wikipedia/Wikidata User-Agent** (owner chose "app name + repo link"): they get `WatchedLedger/<version> (https://github.com/Obamna1234/WatchedLedger)`, everything else still just `WatchedLedger`. Wikimedia limits unidentified apps to ~500 requests an hour, which made matching 850 titles crawl. The trade-off: Wikipedia could tell these lookups come from your app.
 - **2026-12-04 Link previews** (owner chose "fetch from the site"): Facebook, Instagram and BitChute pages are opened without cookies, tracking parameters removed, and their preview tags read; X uses its public oEmbed. Only when you add such a link, or a background retry every few days for a "Link from …" item.

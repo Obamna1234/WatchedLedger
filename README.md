@@ -184,10 +184,10 @@ The repo commits only the platform files it customises:
 `tool/bootstrap.sh` fills in the rest of the standard Flutter boilerplate and generates the database code.
 
 ```bash
-# Requires Flutter 3.47 (stable) and, for iOS, Xcode on a Mac.
+# Requires Flutter 3.47.9 (stable) exactly and, for iOS, Xcode on a Mac.
 git clone https://github.com/Obamna1234/WatchedLedger.git
 cd WatchedLedger
-bash tool/bootstrap.sh          # flutter create (missing files only) + pub get + build_runner
+bash tool/bootstrap.sh          # flutter create (missing files only) + pub get from pubspec.lock + build_runner
 flutter test
 flutter run                     # on a connected phone or emulator
 ```

@@ -249,7 +249,7 @@ Agreed staging. Workflows were built first, so every stage produces installable 
 ### Stack
 | Area | Choice | Why |
 |---|---|---|
-| Framework | Flutter stable **3.47.x**, Dart ≥ 3.10 | One codebase. CI pins `3.47.x`. |
+| Framework | Flutter stable **3.47.9** exactly, Dart ≥ 3.10 | One codebase. Every workflow pins `3.47.9` (changed 2026-12-29 from `3.47.x`, owner's security fix); CI checks it. |
 | Database | **Drift 2.35 + sqlite3 3.x** | Typed, relational, with safe migrations. Isar was rejected: the original is unmaintained, and its fork has almost no users. |
 | Encryption at rest | **SQLite3MultipleCiphers** (`hooks: user_defines: sqlite3: source: sqlite3mc`) | Drift's recommended replacement for SQLCipher. The 256-bit random key lives in `flutter_secure_storage` (Android Keystore; iOS Keychain set to `first_unlock_this_device`). The app refuses to run without cipher support. |
 | State | Plain Flutter (`InheritedWidget` `AppScope`, `ChangeNotifier`) | No Riverpod. Fewer dependencies. |
@@ -343,6 +343,7 @@ Agreed staging. Workflows were built first, so every stage produces installable 
 - **`release.yml`** runs on tag `vX.Y.Z` and publishes a GitHub Release with the APK, IPA and `SHA256SUMS.txt`. It refuses to publish without the signing key.
 - Build number = minutes since the epoch, so it always increases and Android always accepts the update.
 - All Actions are pinned to commit SHAs. Dependabot runs weekly for pub and Actions.
+- **Packages are locked (2026-12-29, owner's security fix):** `pubspec.lock` is committed and every build uses `flutter pub get --enforce-lockfile`, so versions and pub.dev content hashes can't change between builds. The lock started from exactly the versions v1.5.0 was built with. Package changes arrive only as pull requests (Dependabot, or the **Make pubspec.lock** workflow for a new package) and pass every test first.
 - **Secrets:** `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. **Changed 2026-12-03 (owner's security fix):** these are environment secrets of the protected `release` environment (deployment branches: `main`; tags: `v*`), no longer repository secrets. Only `ci.yml` on `main` and `release.yml` ask for a signed build. No workflow may output, upload or back up a secret.
 
 ### iOS install without a paid account

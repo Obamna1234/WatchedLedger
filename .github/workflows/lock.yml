@@ -1,0 +1,59 @@
+# Makes pubspec.lock on GitHub's machines (Claude's workspace can't download
+# Flutter packages). Run it on a branch after changing pubspec.yaml; it
+# uploads the resolved pubspec.lock as a download, which is then reviewed and
+# committed on that branch. Every other build uses the committed lock exactly
+# (flutter pub get --enforce-lockfile). No secrets, read-only; it only reads
+# the repo and prints or uploads the resolved lock file.
+name: Make pubspec.lock
+
+on:
+  push:
+    paths:
+      - '.github/workflows/lock.yml'
+  workflow_dispatch:
+    inputs:
+      upgrade:
+        description: 'Move every package to its newest allowed version (otherwise only what pubspec.yaml changes need)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  lock:
+    name: Resolve packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.47.9'
+      - name: Resolve
+        env:
+          UPGRADE: ${{ inputs.upgrade }}
+        run: |
+          set -euo pipefail
+          if [ "$UPGRADE" = true ]; then flutter pub upgrade; else flutter pub get; fi
+          {
+            echo '### Resolved packages'
+            echo '```'
+            grep -E '^  [a-z_0-9]+:$|^    version:' pubspec.lock | paste - - | sed -E 's/^  ([a-z_0-9]+):\s+version: "?([^"]+)"?/\1 \2/'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Print the lock file (for copying exactly; it holds no secrets)
+        run: |
+          set -euo pipefail
+          echo "SHA256 $(sha256sum pubspec.lock | cut -d' ' -f1)"
+          echo '----- BEGIN PUBSPEC.LOCK BASE64 -----'
+          base64 -w 76 pubspec.lock
+          echo '----- END PUBSPEC.LOCK BASE64 -----'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pubspec-lock
+          path: pubspec.lock
+          retention-days: 7
