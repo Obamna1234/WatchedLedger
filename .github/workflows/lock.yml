@@ -2,7 +2,8 @@
 # Flutter packages). Run it on a branch after changing pubspec.yaml; it
 # uploads the resolved pubspec.lock as a download, which is then reviewed and
 # committed on that branch. Every other build uses the committed lock exactly
-# (flutter pub get --enforce-lockfile). No secrets, read-only.
+# (flutter pub get --enforce-lockfile). No secrets, read-only; it only reads
+# the repo and prints or uploads the resolved lock file.
 name: Make pubspec.lock
 
 on:
