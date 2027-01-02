@@ -20,13 +20,14 @@ import 'package:watchedledger/data/transfer/backup.dart';
 
 const _repo = AppUpdater.repo;
 
-Map<String, Object?> _release(String version) => {
+Map<String, Object?> _release(String version, {int size = 3}) => {
       'tag_name': 'v$version',
       'prerelease': false,
       'draft': false,
       'assets': [
         {
           'name': 'WatchedLedger-$version.apk',
+          'size': size,
           'browser_download_url':
               'https://github.com/$_repo/releases/download/v$version/'
                   'WatchedLedger-$version.apk',
@@ -167,7 +168,9 @@ void main() {
       final u = updater(MockClient.streaming((req, _) async {
         if (req.url.host == 'api.github.com') {
           return http.StreamedResponse(
-              Stream.value(utf8.encode(jsonEncode(_release('1.4.0')))), 200);
+              Stream.value(
+                  utf8.encode(jsonEncode(_release('1.4.0', size: 100)))),
+              200);
         }
         if (req.url.path.endsWith('SHA256SUMS.txt')) {
           return http.StreamedResponse(

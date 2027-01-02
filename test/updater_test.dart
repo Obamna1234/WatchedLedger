@@ -17,7 +17,7 @@ import 'package:watchedledger/data/db/database.dart';
 const _repo = AppUpdater.repo;
 
 Map<String, Object?> _release(String version,
-        {bool prerelease = false, String? apkLink}) =>
+        {bool prerelease = false, String? apkLink, int size = 3}) =>
     {
       'tag_name': 'v$version',
       'prerelease': prerelease,
@@ -25,6 +25,7 @@ Map<String, Object?> _release(String version,
       'assets': [
         {
           'name': 'WatchedLedger-$version.apk',
+          'size': size,
           'browser_download_url': apkLink ??
               'https://github.com/$_repo/releases/download/v$version/'
                   'WatchedLedger-$version.apk',
@@ -153,13 +154,15 @@ void main() {
     });
 
     test('a download that matches the checksum is installed', () async {
-      final apk = utf8.encode('pretend apk bytes');
+      final apk = [0x50, 0x4B, 0x03, 0x04, ...utf8.encode('pretend apk bytes')];
       final sha = (await Sha256().hash(apk))
           .bytes
           .map((b) => b.toRadixString(16).padLeft(2, '0'))
           .join();
       final u = updater((req) async {
-        if (req.url.host == 'api.github.com') return _json(_release('1.4.0'));
+        if (req.url.host == 'api.github.com') {
+          return _json(_release('1.4.0', size: apk.length));
+        }
         if (req.url.path.endsWith('SHA256SUMS.txt')) {
           return http.Response('$sha  WatchedLedger-1.4.0.apk\n', 200);
         }
@@ -175,12 +178,15 @@ void main() {
 
     test('a download that does not match is thrown away, not installed',
         () async {
+      final tampered = [0x50, 0x4B, 0x03, 0x04, ...utf8.encode('tampered')];
       final u = updater((req) async {
-        if (req.url.host == 'api.github.com') return _json(_release('1.4.0'));
+        if (req.url.host == 'api.github.com') {
+          return _json(_release('1.4.0', size: tampered.length));
+        }
         if (req.url.path.endsWith('SHA256SUMS.txt')) {
           return http.Response('${'0' * 64}  WatchedLedger-1.4.0.apk\n', 200);
         }
-        return http.Response.bytes(utf8.encode('tampered'), 200);
+        return http.Response.bytes(tampered, 200);
       });
       await u.check(force: true);
       await u.downloadAndInstall();
@@ -197,13 +203,15 @@ void main() {
         calls.add(call);
         return call.method == 'checkSignature' ? 'mismatch' : 'started';
       });
-      final apk = utf8.encode('other key');
+      final apk = [0x50, 0x4B, 0x03, 0x04, ...utf8.encode('other key')];
       final sha = (await Sha256().hash(apk))
           .bytes
           .map((b) => b.toRadixString(16).padLeft(2, '0'))
           .join();
       final u = updater((req) async {
-        if (req.url.host == 'api.github.com') return _json(_release('1.4.0'));
+        if (req.url.host == 'api.github.com') {
+          return _json(_release('1.4.0', size: apk.length));
+        }
         if (req.url.path.endsWith('SHA256SUMS.txt')) {
           return http.Response('$sha  WatchedLedger-1.4.0.apk\n', 200);
         }

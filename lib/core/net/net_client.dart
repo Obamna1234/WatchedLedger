@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../build_info.dart';
+import 'safe_connect.dart';
 
 /// Thrown when Offline mode is on. Nothing was sent.
 class OfflineException implements Exception {
@@ -53,11 +54,15 @@ class NetClient {
     required bool Function() isOffline,
     bool Function(NetPurpose purpose)? mayUseConnection,
     http.Client? inner,
+    http.Client? local,
     Map<String, Duration> hostSpacing = const {},
     Future<void> Function(Duration wait)? sleep,
   })  : _isOffline = isOffline,
         _mayUseConnection = mayUseConnection ?? _always,
-        _inner = inner ?? http.Client(),
+        // Internet requests only connect to public addresses; phone-to-phone
+        // sync has its own client for the home network.
+        _inner = inner ?? publicOnlyClient(),
+        _local = local ?? inner ?? localNetworkClient(),
         _spacing = hostSpacing,
         _sleep = sleep ?? Future<void>.delayed;
 
@@ -66,6 +71,7 @@ class NetClient {
   final bool Function() _isOffline;
   final bool Function(NetPurpose purpose) _mayUseConnection;
   final http.Client _inner;
+  final http.Client _local;
   final Map<String, Duration> _spacing;
   final Future<void> Function(Duration wait) _sleep;
   final Map<String, DateTime> _nextSlot = {};
@@ -251,7 +257,7 @@ class NetClient {
       final status = response.statusCode;
 
       if (status >= 300 && status < 400) {
-        await response.stream.drain<void>();
+        await _discard(response);
         final location = response.headers['location'];
         if (location == null) {
           throw http.ClientException('Redirect without a location', current);
@@ -260,19 +266,19 @@ class NetClient {
         continue;
       }
       if (status == 429 || status == 503) {
-        await response.stream.drain<void>();
+        await _discard(response);
         final seconds = int.tryParse(response.headers['retry-after'] ?? '');
         throw _BusyException(
             status,
             Duration(seconds: (seconds ?? 2).clamp(1, 10)));
       }
       if (status != 200) {
-        await response.stream.drain<void>();
+        await _discard(response);
         throw http.ClientException('HTTP $status', current);
       }
       final declared = response.contentLength;
       if (declared != null && declared > maxBytes) {
-        await response.stream.drain<void>();
+        await _discard(response);
         throw http.ClientException('Response too large', current);
       }
       final builder = BytesBuilder(copy: false);
@@ -321,9 +327,9 @@ class NetClient {
       ..headers['User-Agent'] = userAgent
       ..headers['Content-Type'] = 'application/octet-stream'
       ..bodyBytes = body;
-    final response = await _inner.send(request);
+    final response = await _local.send(request);
     if (response.statusCode != 200) {
-      await response.stream.drain<void>();
+      await _discard(response);
       throw http.ClientException('HTTP ${response.statusCode}', url);
     }
     final builder = BytesBuilder(copy: false);
@@ -340,11 +346,14 @@ class NetClient {
   /// with the same rules as every other request: HTTPS only, allowed hosts
   /// only (re-checked on every redirect), Offline mode and the mobile data
   /// setting respected. Gives up if nothing arrives for 30 seconds or the
-  /// file is bigger than [maxBytes]. A partial file is deleted.
+  /// file is bigger than [maxBytes]. With [expectedBytes], the file must be
+  /// exactly that size. It is written to `<name>.part` and only renamed to
+  /// [into] once complete; a partial file is deleted.
   Future<void> download(
     Uri url,
     File into, {
     int maxBytes = 200 * 1024 * 1024,
+    int? expectedBytes,
     void Function(int received, int? total)? onProgress,
     bool Function()? cancelled,
   }) async {
@@ -365,7 +374,7 @@ class NetClient {
       final response = await _inner.send(request).timeout(timeout);
       final status = response.statusCode;
       if (status >= 300 && status < 400) {
-        await response.stream.drain<void>();
+        await _discard(response);
         final location = response.headers['location'];
         if (location == null) {
           throw http.ClientException('Redirect without a location', current);
@@ -374,15 +383,19 @@ class NetClient {
         continue;
       }
       if (status != 200) {
-        await response.stream.drain<void>();
+        await _discard(response);
         throw http.ClientException('HTTP $status', current);
       }
       final total = response.contentLength;
-      if (total != null && total > maxBytes) {
-        await response.stream.drain<void>();
-        throw http.ClientException('File too large', current);
+      final limit = expectedBytes ?? maxBytes;
+      if (total != null &&
+          (total > limit || (expectedBytes != null && total != expectedBytes))) {
+        // Not read at all: the connection is simply dropped.
+        throw http.ClientException('Unexpected file size', current);
       }
-      final sink = into.openWrite();
+      final part = File('${into.path}.part');
+      if (into.existsSync()) into.deleteSync();
+      final sink = part.openWrite();
       var received = 0;
       try {
         await for (final chunk in response.stream
@@ -391,7 +404,7 @@ class NetClient {
             throw const DownloadCancelled();
           }
           received += chunk.length;
-          if (received > maxBytes) {
+          if (received > limit) {
             throw http.ClientException('File too large', current);
           }
           sink.add(chunk);
@@ -400,13 +413,15 @@ class NetClient {
         await sink.close();
       } catch (_) {
         await sink.close().catchError((Object _) {});
-        if (into.existsSync()) into.deleteSync();
+        if (part.existsSync()) part.deleteSync();
         rethrow;
       }
-      if (total != null && received != total) {
-        if (into.existsSync()) into.deleteSync();
+      if ((total != null && received != total) ||
+          (expectedBytes != null && received != expectedBytes)) {
+        if (part.existsSync()) part.deleteSync();
         throw http.ClientException('Download was cut short', current);
       }
+      part.renameSync(into.path);
       return;
     }
     throw http.ClientException('Too many redirects', url);
@@ -421,8 +436,16 @@ class NetClient {
     return jsonDecode(utf8.decode(bytes, allowMalformed: true));
   }
 
-  void close() => _inner.close();
+  void close() {
+    _inner.close();
+    if (!identical(_local, _inner)) _local.close();
+  }
 }
+
+/// Drops a response without reading its body, so a huge or endless body
+/// costs nothing: cancelling the stream closes the connection.
+Future<void> _discard(http.StreamedResponse response) =>
+    response.stream.listen(null).cancel();
 
 /// A service answered "too many requests" or "busy, try later".
 class _BusyException implements Exception {

@@ -15,6 +15,7 @@ class ReleaseInfo {
     required this.version,
     required this.apkUrl,
     required this.apkName,
+    required this.apkSize,
     required this.sumsUrl,
     required this.pageUrl,
   });
@@ -22,6 +23,9 @@ class ReleaseInfo {
   final String version;
   final Uri apkUrl;
   final String apkName;
+
+  /// The size GitHub lists for the .apk: the download must be exactly this.
+  final int apkSize;
   final Uri sumsUrl;
   final Uri pageUrl;
 }
@@ -118,6 +122,7 @@ class AppUpdater extends ChangeNotifier {
     final version = m[1]!;
     final apkName = 'WatchedLedger-$version.apk';
     Uri? apk, sums;
+    int? apkSize;
     final assets = json['assets'];
     if (assets is! List) return null;
     for (final a in assets) {
@@ -127,18 +132,35 @@ class AppUpdater extends ChangeNotifier {
       if (name is! String || link is! String) continue;
       final uri = Uri.tryParse(link);
       if (uri == null || !_isOurDownload(uri, tag, name)) continue;
-      if (name == apkName) apk = uri;
+      if (name == apkName) {
+        final size = a['size'];
+        if (size is! int || size <= 0 || size > maxApkBytes) continue;
+        apk = uri;
+        apkSize = size;
+      }
       if (name == 'SHA256SUMS.txt') sums = uri;
     }
-    if (apk == null || sums == null) return null;
+    if (apk == null || sums == null || apkSize == null) return null;
     return ReleaseInfo(
       version: version,
       apkUrl: apk,
       apkName: apkName,
+      apkSize: apkSize,
       sumsUrl: sums,
       pageUrl: Uri.https('github.com', '/$repo/releases/tag/$tag'),
     );
   }
+
+  /// No app update is ever bigger than this.
+  static const int maxApkBytes = 200 * 1024 * 1024;
+
+  /// True if [head] starts like an Android package (a ZIP file).
+  static bool looksLikeApk(List<int> head) =>
+      head.length >= 4 &&
+      head[0] == 0x50 &&
+      head[1] == 0x4B &&
+      head[2] == 0x03 &&
+      head[3] == 0x04;
 
   static bool _isOurDownload(Uri uri, String tag, String name) =>
       uri.scheme == 'https' &&
@@ -240,6 +262,8 @@ class AppUpdater extends ChangeNotifier {
       await net.download(
         release.apkUrl,
         apk,
+        maxBytes: maxApkBytes,
+        expectedBytes: release.apkSize,
         // Stops if Offline mode is switched on part way through.
         cancelled: () => _cancel || settings.offlineMode,
         onProgress: (got, total) {
@@ -251,6 +275,13 @@ class AppUpdater extends ChangeNotifier {
       );
 
       _set(UpdateStep.checkingFile);
+      final head = await apk.openRead(0, 16).fold<List<int>>(
+          <int>[], (all, chunk) => all..addAll(chunk));
+      if (!looksLikeApk(head)) {
+        apk.deleteSync();
+        throw const _UpdateProblem(
+            "The download isn't an Android app, so it was thrown away.");
+      }
       final sink = Sha256().newHashSink();
       await for (final chunk in apk.openRead()) {
         sink.add(chunk);

@@ -24,7 +24,7 @@ You are building WatchedLedger, a private Flutter app for Android and iOS, distr
 
 ## Technical notes (added by Claude)
 - Technical design and stage plan: SPEC.md §12–13.
-- Any new network call must go through the single `NetClient` gate, and must be listed on the in-app privacy page and in PRIVACY.md.
+- Any new network call must go through the single `NetClient` gate, and must be listed on the in-app privacy page and in PRIVACY.md. Never give `NetClient` a plain `http.Client()` in the app: internet requests use `publicOnlyClient`. `test/hostile_files_test.dart` must keep passing; never weaken it to get a build through.
 - Every new package needs a reason in the PR, plus a row in the SPEC.md §13 table.
 - Branch names: `stage-1b-core-lists`, `stage-2-lookup`, …
 

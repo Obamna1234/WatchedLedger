@@ -301,6 +301,7 @@ Agreed staging. Workflows were built first, so every stage produces installable 
   - `User-Agent: WatchedLedger`; Wikipedia and Wikidata get `WatchedLedger/<version> (https://github.com/Obamna1234/WatchedLedger)` as Wikimedia's policy asks (otherwise ~500 requests an hour; owner's choice 2026-12-04). No cookies are sent and nothing else identifying is attached
   - a 429/503 holds every request to that host for the time it asks (1–10 s), then retries
 - **Covers:** downloaded through the same gate, checked to really be an image (magic bytes), and cached in app storage. After that they show offline.
+- **Connections (2027-01-02):** internet requests use `publicOnlyClient` (`lib/core/net/safe_connect.dart`): HTTPS only, never a proxy, and only to public addresses that the host name resolves to; the certificate is checked against the name. Refused, redirect and error responses are dropped without reading their body. Large downloads are written to `<name>.part` and renamed when complete. Updates must match the size listed on the release and start like an Android package. Rules are pinned by `test/hostile_files_test.dart`.
 
 ### Data model
 - **`items`**:

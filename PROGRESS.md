@@ -164,6 +164,8 @@ Maintained by Claude. Updated at the end of every stage, in the same pull reques
   - New workflow **Make pubspec.lock**, for when a package is added or changed.
 - **Fix (29 December): a saved year is kept.** A title saved with its year but not yet matched (say "Heat", 1995) was looked up in the background as just "Heat", and could be filed under a different film of the same name (the 1972 one), overwriting your year. The background lookup and **Match them** now search with the year ("Heat 1995"); if only another year's film turns up, the title is left as you saved it. Found by the "Update keeps the library" device test; regression tests in `test/keep_typed_year_test.dart`.
 
+- **Download safety (2 January):** stricter checks on everything the app downloads: where connections may go, the size and type of each file (checked by its contents, not its name), and app updates (the exact size listed on the release, plus an Android package check before the checksum and signing-key checks). Downloads are kept as a temporary file until complete. New permanent tests with harmless made-up files (`test/hostile_files_test.dart`) fail the build if any of these rules is loosened. No change to how the app looks or works.
+
 ## Next
 - Ideas for later, only if you want them: QR pairing for sync, iPhone widget and share sheet (needs a paid Apple account to be practical), more lookup sources.
 
